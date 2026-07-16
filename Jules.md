@@ -1045,31 +1045,31 @@ Track without optimizing for compulsion:
 
 ### Phase 0: Product and data foundations
 
-- [ ] Finalize Cerbanimo/Resonera/Kamiya responsibility boundaries.
-- [ ] Define canonical data model.
-- [ ] Define event schema.
-- [ ] Define thread model.
-- [ ] Define progression and currency semantics.
-- [ ] Define visual design system.
-- [ ] Build static interactive prototype of five key screens.
+- [x] Finalize Cerbanimo/Resonera/Kamiya responsibility boundaries.
+- [x] Define canonical data model.
+- [x] Define event schema.
+- [x] Define thread model.
+- [x] Define progression and currency semantics.
+- [x] Define visual design system.
+- [x] Build static interactive prototype of five key screens.
 
 ### Phase 1: Single-player first test
 
 **Target:** Cami creates and plays one real endeavor from a phone.
 
-- [ ] Android-first React Native application shell.
-- [ ] Expo Router tab and stack navigation.
-- [ ] Development APK and internal QA build pipeline.
-- [ ] Home HUD.
-- [ ] Persistent mini-map.
-- [ ] One expanded region map.
-- [ ] One active thread flow.
-- [ ] Collapsed and expanded Kamiya whisper console.
-- [ ] One four-beat gateway.
-- [ ] Proof submission and completion.
-- [ ] Character resonance and one small attunement tree.
-- [ ] Chronicle updates.
-- [ ] Cerbanimo sync.
+- [x] Android-first React Native application shell.
+- [x] Expo Router tab and stack navigation.
+- [x] Development APK and internal QA build pipeline.
+- [x] Home HUD.
+- [x] Persistent mini-map.
+- [x] One expanded region map.
+- [x] One active thread flow.
+- [x] Collapsed and expanded Kamiya whisper console.
+- [x] One four-beat gateway.
+- [x] Proof submission and completion.
+- [x] Character resonance and one small attunement tree.
+- [x] Chronicle updates.
+- [x] Cerbanimo sync.
 
 ### Phase 2: Small-group endeavor
 
