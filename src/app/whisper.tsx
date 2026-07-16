@@ -103,11 +103,12 @@ export default function WhisperConsole() {
           placeholder="Type or whisper your intent..."
           placeholderTextColor={tokens.colors.text.tertiary}
           onSubmitEditing={handleSend}
-          ...Platform.select({
+          {...Platform.select({
             web: {
               outlineStyle: 'none',
             },
-          }) as any
+            default: {},
+          }) as any}
         />
 
         <Pressable style={styles.sendBtn} onPress={handleSend}>

@@ -68,9 +68,10 @@ export default function ThreadCompletionScreen() {
                 placeholderTextColor={tokens.colors.text.tertiary}
                 multiline={true}
                 numberOfLines={3}
-                ...Platform.select({
+                {...Platform.select({
                   web: { outlineStyle: 'none' },
-                }) as any
+                  default: {},
+                }) as any}
               />
             </View>
 
@@ -84,9 +85,10 @@ export default function ThreadCompletionScreen() {
                 onChangeText={setSourceLink}
                 placeholder="https://github.com/glaedn/Resonera/pull/1"
                 placeholderTextColor={tokens.colors.text.tertiary}
-                ...Platform.select({
+                {...Platform.select({
                   web: { outlineStyle: 'none' },
-                }) as any
+                  default: {},
+                }) as any}
               />
             </View>
 
