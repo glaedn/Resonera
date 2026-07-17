@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Alert } from 'react-native';
-import { useStore } from '../../state/store';
+import { View, Text, StyleSheet, Pressable, ScrollView, Alert, Platform } from 'react-native';
+import { usePlayerAttunement } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { ResonanceMeter } from '../../ui/ResonanceMeter';
 import { Icon } from '../../ui/Icons';
 
 export default function AttuneScreen() {
-  const { player, resources } = useStore();
+  const { player, resources } = usePlayerAttunement();
   const [selectedSkill, setSelectedSkill] = useState<string>('focus');
   const [unlockedNodes, setUnlockedNodes] = useState<Record<string, boolean>>({
     root: true,
@@ -26,17 +26,40 @@ export default function AttuneScreen() {
   };
 
   const handleRespec = () => {
-    // Elegant prototype respec confirmation
-    const confirmRespec = window.confirm('Are you sure you want to respec your attunement nodes? This returns all allocated harmony points.');
-    if (confirmRespec) {
-      setUnlockedNodes({
-        root: true,
-        emp_1: false,
-        foc_1: false,
-        wis_1: false,
-        crt_1: false,
-      });
-      alert('Your attunement nodes have been successfully returned to source essence.');
+    // Platform-safe confirmation helper using React Native Alert
+    if (Platform.OS === 'web') {
+      const confirmRespec = window.confirm('Are you sure you want to respec your attunement nodes? This returns all allocated harmony points.');
+      if (confirmRespec) {
+        setUnlockedNodes({
+          root: true,
+          emp_1: false,
+          foc_1: false,
+          wis_1: false,
+          crt_1: false,
+        });
+        window.alert('Your attunement nodes have been successfully returned to source essence.');
+      }
+    } else {
+      Alert.alert(
+        'Confirm Respec',
+        'Are you sure you want to respec your attunement nodes? This returns all allocated harmony points.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Respec',
+            onPress: () => {
+              setUnlockedNodes({
+                root: true,
+                emp_1: false,
+                foc_1: false,
+                wis_1: false,
+                crt_1: false,
+              });
+              Alert.alert('Respec Successful', 'Your attunement nodes have been successfully returned to source essence.');
+            },
+          },
+        ]
+      );
     }
   };
 
@@ -68,6 +91,8 @@ export default function AttuneScreen() {
                   styles.attributeCard,
                   selectedSkill === attr && { borderColor: tokens.colors.tone.resonance },
                 ]}
+                accessibilityLabel={`Attribute ${attr.toUpperCase()}: value ${val}`}
+                accessibilityRole="button"
                 onPress={() => setSelectedSkill(attr)}
               >
                 <Text style={styles.attrName}>{attr.toUpperCase()}</Text>
@@ -90,6 +115,8 @@ export default function AttuneScreen() {
                     unlockedNodes.emp_1 ? styles.nodeUnlocked : styles.nodeLocked,
                     selectedSkill === 'empathy' && styles.nodeSelected,
                   ]}
+                  accessibilityLabel="Harmony empathy node"
+                  accessibilityRole="button"
                   onPress={() => {
                     setSelectedSkill('empathy');
                     if (!unlockedNodes.emp_1) {
@@ -110,6 +137,8 @@ export default function AttuneScreen() {
                     styles.nodeUnlocked,
                     selectedSkill === 'root' && styles.nodeSelected,
                   ]}
+                  accessibilityLabel="Root Weaver node"
+                  accessibilityRole="button"
                   onPress={() => setSelectedSkill('root')}
                 >
                   <Icon name="resonera.resonance" size="sm" tone="resonance" />
@@ -125,6 +154,8 @@ export default function AttuneScreen() {
                     unlockedNodes.foc_1 ? styles.nodeUnlocked : styles.nodeLocked,
                     selectedSkill === 'focus' && styles.nodeSelected,
                   ]}
+                  accessibilityLabel="Deep focus node"
+                  accessibilityRole="button"
                   onPress={() => {
                     setSelectedSkill('focus');
                     if (!unlockedNodes.foc_1) {
@@ -184,7 +215,12 @@ export default function AttuneScreen() {
           )}
 
           {/* Respec Button */}
-          <Pressable style={styles.respecBtn} onPress={handleRespec}>
+          <Pressable
+            style={styles.respecBtn}
+            accessibilityLabel="Perform Attunement Respec (Reset Nodes)"
+            accessibilityRole="button"
+            onPress={handleRespec}
+          >
             <Icon name="utility.close" size="sm" tone="danger" />
             <Text style={styles.respecText}>Perform Attunement Respec (Reset Nodes)</Text>
           </Pressable>

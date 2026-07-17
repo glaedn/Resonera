@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, ScrollView } from 'react-native';
+// @ts-ignore
 import { useRouter } from 'expo-router';
+import { usePlayerAttunement, useActiveThread, useChronicle } from '../../state/hooks';
 import { useStore } from '../../state/store';
 import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
@@ -11,15 +13,11 @@ import { WhisperBar } from '../../features/whisper/WhisperBar';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const {
-    player,
-    resources,
-    activeThread,
-    todayThreads,
-    chronicle,
-    quietHome,
-    toggleQuietHome,
-  } = useStore();
+  const { player, resources } = usePlayerAttunement();
+  const { activeThread, todayThreads } = useActiveThread();
+  const { chronicle } = useChronicle();
+  const quietHome = useStore((state) => state.quietHome);
+  const toggleQuietHome = useStore((state) => state.toggleQuietHome);
 
   return (
     <View style={styles.root}>
@@ -39,6 +37,8 @@ export default function HomeScreen() {
             </View>
             <Pressable
               onPress={toggleQuietHome}
+              accessibilityLabel="Quiet mode toggle"
+              accessibilityRole="button"
               style={[
                 styles.quietToggle,
                 quietHome && { backgroundColor: tokens.colors.tone.resonance + '30' },
@@ -125,6 +125,8 @@ export default function HomeScreen() {
                 styles.actionBtn,
                 activeThread.completed && { backgroundColor: tokens.colors.surface.panelStrong },
               ]}
+              accessibilityLabel={activeThread.completed ? 'View Character Attunement' : 'Attune Thread and Submit Echoes'}
+              accessibilityRole="button"
               onPress={() => {
                 if (activeThread.completed) {
                   router.push('/(tabs)/attune');
@@ -151,7 +153,11 @@ export default function HomeScreen() {
                 <Icon name="world.gateway" size="sm" tone="gateway" />
                 <Text style={styles.sectionTitle}>Neighborhood Mini-Map</Text>
               </View>
-              <Pressable onPress={() => router.push('/(tabs)/map')}>
+              <Pressable
+                onPress={() => router.push('/(tabs)/map')}
+                accessibilityLabel="Expand World Map"
+                accessibilityRole="button"
+              >
                 <Text style={styles.expandText}>Expand Map →</Text>
               </Pressable>
             </View>

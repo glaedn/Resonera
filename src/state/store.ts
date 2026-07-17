@@ -32,7 +32,7 @@ export interface WhisperMessage {
   choices?: { id: string; label: string; action: string }[];
 }
 
-interface AppState {
+export interface AppState {
   player: {
     name: string;
     title: string;
@@ -128,10 +128,10 @@ const initialAppState = {
     { id: 'today_2', title: 'Anchor Daily Intentions', objective: 'Write down 3 focus areas in the journal', completed: true },
   ],
   mapNodes: [
-    { id: 'node_1', name: 'Valley of Intention', type: 'sanctuary', status: 'completed', x: 20, y: 70, description: 'Where goals take structured shape.' },
-    { id: 'node_2', name: 'Echo Gateway', type: 'gateway', status: 'unlocked', x: 45, y: 50, description: 'Prerequisite checkpoint for collective coordination.' },
-    { id: 'node_3', name: 'Whispering Sanctum', type: 'sanctuary', status: 'locked', x: 75, y: 35, description: 'The core locus of Kamiya wisdom.' },
-    { id: 'node_4', name: 'Essence Well', type: 'resource', status: 'unlocked', x: 30, y: 30, description: 'A node abundant in raw creative spark.' },
+    { id: 'node_1', name: 'Valley of Intention', type: 'sanctuary' as const, status: 'completed' as const, x: 20, y: 70, description: 'Where goals take structured shape.' },
+    { id: 'node_2', name: 'Echo Gateway', type: 'gateway' as const, status: 'unlocked' as const, x: 45, y: 50, description: 'Prerequisite checkpoint for collective coordination.' },
+    { id: 'node_3', name: 'Whispering Sanctum', type: 'sanctuary' as const, status: 'locked' as const, x: 75, y: 35, description: 'The core locus of Kamiya wisdom.' },
+    { id: 'node_4', name: 'Essence Well', type: 'resource' as const, status: 'unlocked' as const, x: 30, y: 30, description: 'A node abundant in raw creative spark.' },
   ],
   chronicle: [
     { id: 'chr_1', title: 'Valley of Intention Attuned', text: 'Cami successfully anchored the first endeavor roadmap, aligning technical architecture with local civic values.', timestamp: 'Yesterday', tone: 'growth' },
@@ -140,7 +140,7 @@ const initialAppState = {
   whisperHistory: [
     {
       id: 'w_1',
-      sender: 'kamiya',
+      sender: 'kamiya' as const,
       role: 'Lorekeeper',
       text: 'Greetings, Cami. I have synthesized the current dependency graph. The Echo Gateway is currently silent, awaiting your interview summary before it can resonate.',
       choices: [
@@ -153,16 +153,16 @@ const initialAppState = {
   quietHome: false,
 };
 
-export const useStore = create<AppState>((set, get) => ({
+export const useStore = create<AppState>()((set, get) => ({
   ...initialAppState,
-  togglePlainGraph: () => set((state) => ({ showPlainGraph: !state.showPlainGraph })),
-  toggleQuietHome: () => set((state) => ({ quietHome: !state.quietHome })),
+  togglePlainGraph: () => set((state: AppState) => ({ showPlainGraph: !state.showPlainGraph })),
+  toggleQuietHome: () => set((state: AppState) => ({ quietHome: !state.quietHome })),
   completeActiveThreadStep: (stepId: string) => {
-    set((state) => {
-      const updatedSteps = state.activeThread.steps.map((step) =>
+    set((state: AppState) => {
+      const updatedSteps = state.activeThread.steps.map((step: ThreadStep) =>
         step.id === stepId ? { ...step, completed: true } : step
       );
-      const allDone = updatedSteps.every((s) => s.completed);
+      const allDone = updatedSteps.every((s: ThreadStep) => s.completed);
       return {
         activeThread: {
           ...state.activeThread,
@@ -176,7 +176,7 @@ export const useStore = create<AppState>((set, get) => ({
     const { activeThread } = get();
     if (activeThread.completed) return;
 
-    set((state) => {
+    set((state: AppState) => {
       // Complete the active thread
       const newChronicle: ChronicleEntry = {
         id: `chr_${Date.now()}`,
@@ -187,7 +187,7 @@ export const useStore = create<AppState>((set, get) => ({
       };
 
       // Unlock next map node (Whispering Sanctum)
-      const updatedNodes = state.mapNodes.map((node) => {
+      const updatedNodes = state.mapNodes.map((node: MapNode) => {
         if (node.id === 'node_3') return { ...node, status: 'unlocked' as const };
         if (node.id === 'node_2') return { ...node, status: 'completed' as const };
         return node;
@@ -228,7 +228,7 @@ export const useStore = create<AppState>((set, get) => ({
         player: newPlayer,
         activeThread: {
           ...state.activeThread,
-          steps: state.activeThread.steps.map((s) => ({ ...s, completed: true })),
+          steps: state.activeThread.steps.map((s: ThreadStep) => ({ ...s, completed: true })),
           completed: true,
         },
         mapNodes: updatedNodes,
@@ -246,7 +246,7 @@ export const useStore = create<AppState>((set, get) => ({
       text: text,
     };
 
-    set((state) => ({
+    set((state: AppState) => ({
       whisperHistory: [...state.whisperHistory, userMsg],
     }));
 
@@ -281,7 +281,7 @@ export const useStore = create<AppState>((set, get) => ({
         choices: replyChoices,
       };
 
-      set((state) => ({
+      set((state: AppState) => ({
         whisperHistory: [...state.whisperHistory, kamiyaMsg],
       }));
     }, 1000);
@@ -289,8 +289,8 @@ export const useStore = create<AppState>((set, get) => ({
   selectChoice: (choiceId: string, action: string) => {
     // Add user message corresponding to clicking the choice
     const { whisperHistory, activeThread } = get();
-    const clickedMsg = whisperHistory.find((m) => m.choices?.some((c) => c.id === choiceId));
-    const choiceObj = clickedMsg?.choices?.find((c) => c.id === choiceId);
+    const clickedMsg = whisperHistory.find((m: WhisperMessage) => m.choices?.some((c: any) => c.id === choiceId));
+    const choiceObj = clickedMsg?.choices?.find((c: any) => c.id === choiceId);
 
     if (!choiceObj) return;
 
@@ -300,7 +300,7 @@ export const useStore = create<AppState>((set, get) => ({
       text: choiceObj.label,
     };
 
-    set((state) => ({
+    set((state: AppState) => ({
       whisperHistory: [...state.whisperHistory, userMsg],
     }));
 

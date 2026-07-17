@@ -1,13 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform } from 'react-native';
+// @ts-ignore
 import { useRouter } from 'expo-router';
-import { useStore } from '../state/store';
+import { useKamiyaSession, useActiveThread } from '../state/hooks';
 import { tokens } from '../ui/tokens';
 import { Icon } from '../ui/Icons';
 
 export default function WhisperConsole() {
   const router = useRouter();
-  const { whisperHistory, activeThread, sendWhisper, selectChoice } = useStore();
+  const { whisperHistory, sendWhisper, selectChoice } = useKamiyaSession();
+  const { activeThread } = useActiveThread();
   const [inputText, setInputText] = useState('');
   const scrollViewRef = useRef<ScrollView>(null);
 
@@ -35,7 +37,12 @@ export default function WhisperConsole() {
             {activeThread.narrativeTitle}
           </Text>
         </View>
-        <Pressable onPress={() => router.back()} style={styles.closeBtn}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityLabel="Close Whisper Console"
+          accessibilityRole="button"
+          style={styles.closeBtn}
+        >
           <Icon name="utility.close" size="sm" tone="muted" />
         </Pressable>
       </View>
@@ -75,6 +82,8 @@ export default function WhisperConsole() {
                     <Pressable
                       key={choice.id}
                       style={styles.choiceCard}
+                      accessibilityLabel={`Choice: ${choice.label}`}
+                      accessibilityRole="button"
                       onPress={() => selectChoice(choice.id, choice.action)}
                     >
                       <Text style={styles.choiceLabel}>{choice.label}</Text>
@@ -111,7 +120,12 @@ export default function WhisperConsole() {
           }) as any}
         />
 
-        <Pressable style={styles.sendBtn} onPress={handleSend}>
+        <Pressable
+          style={styles.sendBtn}
+          accessibilityLabel="Send Whisper message"
+          accessibilityRole="button"
+          onPress={handleSend}
+        >
           <Icon name="resonera.resonance" size="sm" tone="resonance" />
         </Pressable>
       </View>

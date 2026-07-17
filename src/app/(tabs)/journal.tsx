@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, FlatList, Platform } from 'react-native';
-import { useStore } from '../../state/store';
+import { useChronicle, useKamiyaSession } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { Icon } from '../../ui/Icons';
 
 export default function JournalScreen() {
-  const { chronicle, sendWhisper } = useStore();
+  const { chronicle } = useChronicle();
+  const { sendWhisper } = useKamiyaSession();
   const [reflectionText, setReflectionText] = useState('');
   const [localChronicle, setLocalChronicle] = useState(chronicle);
 
@@ -48,7 +49,12 @@ export default function JournalScreen() {
               multiline={true}
               numberOfLines={4}
             />
-            <Pressable style={styles.submitBtn} onPress={handleAddReflection}>
+            <Pressable
+              style={styles.submitBtn}
+              accessibilityLabel="Seal Reflection in Chronicle"
+              accessibilityRole="button"
+              onPress={handleAddReflection}
+            >
               <Icon name="world.archive" size="sm" tone="resonance" />
               <Text style={styles.submitBtnText}>Seal Reflection in Chronicle</Text>
             </Pressable>
