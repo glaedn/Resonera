@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Platform, ScrollView } from 'react-native';
-// @ts-ignore
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { usePlayerAttunement, useActiveThread, useChronicle } from '../../state/hooks';
 import { useStore } from '../../state/store';
@@ -55,6 +54,23 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
+          {/* Game Master Onboarding Banner */}
+          <Pressable
+            style={styles.gmBanner}
+            accessibilityLabel="Enter Game Master Mode Onboarding"
+            accessibilityRole="button"
+            onPress={() => router.push('/gm-onboarding')}
+          >
+            <View style={styles.gmBannerLeft}>
+              <Text style={styles.gmBannerEmoji}>🧙‍♂️</Text>
+              <View>
+                <Text style={styles.gmBannerTitle}>Game Master Mode</Text>
+                <Text style={styles.gmBannerSubtitle}>Onboard new quest with vellum scrolls</Text>
+              </View>
+            </View>
+            <Icon name="world.companion" size="sm" tone="resonance" />
+          </Pressable>
+
           {/* Resources Panel */}
           {!quietHome && (
             <View style={styles.resourcesRow}>
@@ -99,10 +115,14 @@ export default function HomeScreen() {
                 <Icon name="resonera.thread" size="sm" tone="resonance" />
                 <Text style={styles.badgeText}>Active Luminous Thread</Text>
               </View>
-              {activeThread.completed ? (
+              {activeThread.status === 'completed' ? (
                 <View style={styles.completeLabel}>
                   <Icon name="utility.check" size="xs" tone="success" />
                   <Text style={styles.completeLabelText}>Harmonized</Text>
+                </View>
+              ) : activeThread.status === 'under_review' ? (
+                <View style={styles.reviewLabel}>
+                  <Text style={styles.reviewLabelText}>Under review</Text>
                 </View>
               ) : (
                 <View style={styles.pendingLabel}>
@@ -244,6 +264,35 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     marginBottom: tokens.spacing.lg,
   },
+  gmBanner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(168, 85, 247, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(168, 85, 247, 0.25)',
+    borderRadius: tokens.radii.xl,
+    padding: tokens.spacing.md,
+    marginBottom: tokens.spacing.lg,
+  },
+  gmBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.md,
+  },
+  gmBannerEmoji: {
+    fontSize: 28,
+  },
+  gmBannerTitle: {
+    color: tokens.colors.text.primary,
+    fontSize: tokens.typography.sizes.body,
+    fontWeight: 'bold',
+  },
+  gmBannerSubtitle: {
+    color: tokens.colors.text.secondary,
+    fontSize: tokens.typography.sizes.caption,
+    marginTop: 2,
+  },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -362,6 +411,17 @@ const styles = StyleSheet.create({
   },
   pendingLabelText: {
     color: tokens.colors.tone.warning,
+    fontSize: tokens.typography.sizes.caption,
+    fontWeight: 'bold',
+  },
+  reviewLabel: {
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderRadius: tokens.radii.sm,
+    paddingHorizontal: tokens.spacing.xs,
+    paddingVertical: 2,
+  },
+  reviewLabelText: {
+    color: tokens.colors.tone.essence,
     fontSize: tokens.typography.sizes.caption,
     fontWeight: 'bold',
   },

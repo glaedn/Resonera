@@ -1,6 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-// @ts-ignore
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useActiveThread } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
@@ -26,7 +25,7 @@ export default function ThreadsScreen() {
                   <Text style={styles.genreText}>Civic & Technical Alignment</Text>
                 </View>
                 <Text style={styles.statusLabel}>
-                  {activeThread.completed ? 'Harmonized' : 'In Alignment'}
+                  {activeThread.status === 'completed' ? 'Harmonized' : activeThread.status === 'under_review' ? 'Under review' : 'In Alignment'}
                 </Text>
               </View>
 

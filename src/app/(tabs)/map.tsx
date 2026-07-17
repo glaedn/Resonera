@@ -60,10 +60,10 @@ export default function MapScreen() {
                     {/* Living paths (curly filaments) */}
                     <Path
                       d="M20 70 Q 32 50, 45 50"
-                      stroke={mapNodes[1].status === 'completed' ? tokens.colors.tone.success : tokens.colors.tone.resonance}
+                      stroke={mapNodes[1]?.status === 'completed' ? tokens.colors.tone.success : tokens.colors.tone.resonance}
                       strokeWidth="1.5"
                       fill="none"
-                      strokeDasharray={mapNodes[1].status === 'locked' ? '2 2' : undefined}
+                      strokeDasharray={mapNodes[1]?.status === 'locked' ? '2 2' : undefined}
                     />
                     <Path
                       d="M45 50 Q 60 40, 75 35"

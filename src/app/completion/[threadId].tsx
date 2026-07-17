@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform, Alert } from 'react-native';
-// @ts-ignore
+import { View, Text, StyleSheet, Pressable, TextInput, Platform, Alert } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useActiveThread } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
@@ -30,9 +29,9 @@ export default function ThreadCompletionScreen() {
     // Trigger state harmonization mutation
     attuneThread(notes, sourceLink);
     if (Platform.OS === 'web') {
-      window.alert('The thread has been successfully harmonized! Your progression results have been updated in the Chronicle and Character Growth Trees.');
+      window.alert('Your echoes proof has been submitted for review! The thread status is now Under review. Kamiya will evaluate your findings momentarily.');
     } else {
-      Alert.alert('Thread Harmonized', 'The thread has been successfully harmonized! Your progression results have been updated in the Chronicle and Character Growth Trees.');
+      Alert.alert('Proof Submitted', 'Your echoes proof has been submitted for review! The thread status is now Under review. Kamiya will evaluate your findings momentarily.');
     }
     router.replace('/(tabs)/home');
   };
@@ -48,7 +47,7 @@ export default function ThreadCompletionScreen() {
               <View>
                 <Text style={styles.npcName}>Kamiya • Lorekeeper Guide</Text>
                 <Text style={styles.npcDialogue}>
-                  "The time has arrived, Attuner. Present your verified echoes to the collective loom, so that the Echo Gateway may resonate once more."
+                  "The time has arrived, Attuner. Present your verified echoes to the collective loom, so that the Echo Gateway may resonate once more. Thread ID: {threadId}"
                 </Text>
               </View>
             </View>

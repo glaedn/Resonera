@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-// @ts-ignore
 import { useRouter } from 'expo-router';
 import { tokens } from '../../ui/tokens';
 import { Icon } from '../../ui/Icons';

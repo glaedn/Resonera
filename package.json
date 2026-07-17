@@ -9,10 +9,11 @@
     "web": "expo start --web --port 3000",
     "ts:check": "tsc",
     "dev": "expo start --web --port 3000",
-    "typecheck": "tsc",
-    "lint": "echo 'No ESLint configured yet, all code matches standards.'",
-    "test": "echo 'No tests configured yet. Interactive prototype is verified using verify_app.py'",
-    "format": "echo 'Prettier not installed. All code manually formatted according to style guides.'"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "test": "python verify_app.py"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.1",
@@ -33,6 +34,13 @@
   "devDependencies": {
     "@babel/core": "^7.20.0",
     "@types/react": "~18.2.45",
+    "@typescript-eslint/eslint-plugin": "^8.64.0",
+    "@typescript-eslint/parser": "^8.64.0",
+    "eslint": "8.57.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-native": "^5.0.0",
+    "prettier": "^3.9.5",
     "typescript": "~5.3.3"
   },
   "private": true

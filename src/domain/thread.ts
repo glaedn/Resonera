@@ -12,6 +12,7 @@ export interface Thread {
   nextStep: string;
   steps: ThreadStep[];
   completed: boolean;
+  status?: 'active' | 'under_review' | 'completed';
 }
 
 export interface DailyThread {

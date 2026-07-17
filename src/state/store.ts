@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DomainEvent } from '../domain/event';
 
 export interface ChronicleEntry {
   id: string;
@@ -64,6 +65,7 @@ export interface AppState {
     nextStep: string;
     steps: ThreadStep[];
     completed: boolean;
+    status: 'active' | 'under_review' | 'completed';
   };
   todayThreads: {
     id: string;
@@ -81,6 +83,7 @@ export interface AppState {
   toggleQuietHome: () => void;
   completeActiveThreadStep: (stepId: string) => void;
   attuneThread: (notes: string, link: string) => void;
+  applyDomainEvent: (event: DomainEvent) => void;
   sendWhisper: (text: string) => void;
   selectChoice: (choiceId: string, action: string) => void;
   resetAll: () => void;
@@ -122,6 +125,7 @@ const initialAppState = {
       { id: 'step_3', label: 'Upload final markdown summary and share link', completed: false },
     ],
     completed: false,
+    status: 'active' as const,
   },
   todayThreads: [
     { id: 'today_1', title: 'Attune Workspace', objective: 'Organize files and clean desktop', completed: false },
@@ -173,11 +177,11 @@ export const useStore = create<AppState>()((set, get) => ({
     });
   },
   attuneThread: (notes: string, link: string) => {
+    // This is the direct mutation fallback (called if command/event spine is bypassed)
     const { activeThread } = get();
     if (activeThread.completed) return;
 
     set((state: AppState) => {
-      // Complete the active thread
       const newChronicle: ChronicleEntry = {
         id: `chr_${Date.now()}`,
         title: `${state.activeThread.narrativeTitle} Harmonized`,
@@ -186,14 +190,12 @@ export const useStore = create<AppState>()((set, get) => ({
         tone: 'resonance',
       };
 
-      // Unlock next map node (Whispering Sanctum)
       const updatedNodes = state.mapNodes.map((node: MapNode) => {
         if (node.id === 'node_3') return { ...node, status: 'unlocked' as const };
         if (node.id === 'node_2') return { ...node, status: 'completed' as const };
         return node;
       });
 
-      // Increase resources
       const newResources = {
         harmonics: state.resources.harmonics + 150,
         insight: state.resources.insight + 25,
@@ -201,7 +203,6 @@ export const useStore = create<AppState>()((set, get) => ({
         resonance: Math.min(100, state.resources.resonance + 15),
       };
 
-      // Increase specific attribute (Focus and Insight)
       const newPlayer = {
         ...state.player,
         attributes: {
@@ -211,7 +212,6 @@ export const useStore = create<AppState>()((set, get) => ({
         },
       };
 
-      // Add a system narrative choice in Whisper
       const newWhisperMessage: WhisperMessage = {
         id: `w_${Date.now()}`,
         sender: 'kamiya',
@@ -230,10 +230,126 @@ export const useStore = create<AppState>()((set, get) => ({
           ...state.activeThread,
           steps: state.activeThread.steps.map((s: ThreadStep) => ({ ...s, completed: true })),
           completed: true,
+          status: 'completed',
         },
         mapNodes: updatedNodes,
         chronicle: [newChronicle, ...state.chronicle],
         whisperHistory: [...state.whisperHistory, newWhisperMessage],
+      };
+    });
+  },
+  applyDomainEvent: (event: DomainEvent) => {
+    set((state: AppState) => {
+      const { eventType, payload } = event;
+      let { resources, player, activeThread, mapNodes, chronicle, whisperHistory } = state;
+
+      switch (eventType) {
+        case 'proof.submitted': {
+          activeThread = {
+            ...activeThread,
+            status: 'under_review',
+          };
+          const submitEntry: ChronicleEntry = {
+            id: `chr_ev_${event.id}`,
+            title: `Proof Submitted`,
+            text: `Echo notes and source link submitted for thread "${activeThread.narrativeTitle}". Notes: "${payload.notes}". Link: "${payload.link}". Currently under review by Kamiya.`,
+            timestamp: 'Just now',
+            tone: 'growth',
+          };
+          chronicle = [submitEntry, ...chronicle];
+          break;
+        }
+
+        case 'proof.approved': {
+          const approvedEntry: ChronicleEntry = {
+            id: `chr_ev_${event.id}`,
+            title: `Proof Approved`,
+            text: `Kamiya reviewed and approved the submitted proof for "${activeThread.narrativeTitle}".`,
+            timestamp: 'Just now',
+            tone: 'growth',
+          };
+          chronicle = [approvedEntry, ...chronicle];
+          break;
+        }
+
+        case 'thread.harmonized': {
+          activeThread = {
+            ...activeThread,
+            completed: true,
+            status: 'completed',
+            steps: activeThread.steps.map((s) => ({ ...s, completed: true })),
+          };
+          const harmonizedEntry: ChronicleEntry = {
+            id: `chr_ev_${event.id}`,
+            title: `${activeThread.narrativeTitle} Harmonized`,
+            text: `The luminous thread now resonates perfectly. Notes: "${payload.notes}". Link: "${payload.link}".`,
+            timestamp: 'Just now',
+            tone: 'resonance',
+          };
+          chronicle = [harmonizedEntry, ...chronicle];
+
+          // Auto-inject guide response
+          const guideMsg: WhisperMessage = {
+            id: `w_ev_guide_${event.id}`,
+            sender: 'kamiya',
+            role: 'Guide',
+            text: 'Magnificent work, Attuner! The synthesis has harmonized the Echo Gateway. I can feel the Whispering Sanctum glowing open. Your focus and insight have reached higher alignments.',
+            choices: [
+              { id: 'c_post_1', label: 'Let’s explore the Whispering Sanctum.', action: 'explore_sanctum' },
+              { id: 'c_post_2', label: 'Review my attunement progress.', action: 'review_progress' },
+            ],
+          };
+          whisperHistory = [...whisperHistory, guideMsg];
+          break;
+        }
+
+        case 'attunement.increased': {
+          resources = {
+            harmonics: resources.harmonics + (payload.harmonics ?? 150),
+            insight: resources.insight + (payload.insight ?? 25),
+            essence: resources.essence + (payload.essence ?? 10),
+            resonance: Math.min(100, resources.resonance + (payload.resonance ?? 15)),
+          };
+          player = {
+            ...player,
+            attributes: {
+              ...player.attributes,
+              focus: player.attributes.focus + (payload.focus ?? 1),
+              insight: player.attributes.insight + (payload.insight ?? 1),
+            },
+          };
+          break;
+        }
+
+        case 'region.unlocked': {
+          mapNodes = mapNodes.map((node: MapNode) => {
+            if (node.id === 'node_3') return { ...node, status: 'unlocked' as const };
+            if (node.id === 'node_2') return { ...node, status: 'completed' as const };
+            return node;
+          });
+          break;
+        }
+
+        case 'chronicle.entry_created': {
+          const customEntry: ChronicleEntry = {
+            id: `chr_ev_${event.id}`,
+            title: payload.title ?? 'Trace Event',
+            text: payload.text ?? '',
+            timestamp: 'Just now',
+            tone: payload.tone ?? 'resonance',
+          };
+          chronicle = [customEntry, ...chronicle];
+          break;
+        }
+      }
+
+      return {
+        resources,
+        player,
+        activeThread,
+        mapNodes,
+        chronicle,
+        whisperHistory,
       };
     });
   },
@@ -276,7 +392,7 @@ export const useStore = create<AppState>()((set, get) => ({
       const kamiyaMsg: WhisperMessage = {
         id: `w_kamiya_${Date.now()}`,
         sender: 'kamiya',
-        role: 'Strategist',
+        role: 'Guide',
         text: replyText,
         choices: replyChoices,
       };
@@ -287,8 +403,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }, 1000);
   },
   selectChoice: (choiceId: string, action: string) => {
-    // Add user message corresponding to clicking the choice
-    const { whisperHistory, activeThread } = get();
+    const { whisperHistory } = get();
     const clickedMsg = whisperHistory.find((m: WhisperMessage) => m.choices?.some((c: any) => c.id === choiceId));
     const choiceObj = clickedMsg?.choices?.find((c: any) => c.id === choiceId);
 
