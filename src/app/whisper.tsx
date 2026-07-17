@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform } from 'react-native';
-// @ts-ignore
 import { useRouter } from 'expo-router';
 import { useKamiyaSession, useActiveThread } from '../state/hooks';
 import { tokens } from '../ui/tokens';

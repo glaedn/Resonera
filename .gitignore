@@ -33,3 +33,7 @@ google-services.json
 # Android Profiling
 *.hprof
 node_modules/
+
+# Ignore compiled javascript files inside src to avoid duplicate routes
+src/**/*.js
+src/**/*.js.map

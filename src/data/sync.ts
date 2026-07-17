@@ -1,4 +1,5 @@
 import { useStore } from '../state/store';
+import { DomainEvent } from '../domain/event';
 
 export type CommandStatus = 'queued' | 'sending' | 'blocked' | 'failed';
 
@@ -7,7 +8,7 @@ export interface PendingCommand {
   commandType: string;
   entityId: string;
   baseRevision?: string;
-  payload: unknown;
+  payload: any;
   createdAt: string;
   retryCount: number;
   status: CommandStatus;
@@ -130,12 +131,80 @@ class SyncEngine {
     }
   }
 
-  // Simulate command replay to Cerbanimo Backend
+  // Simulate command replay to Cerbanimo Backend and trigger corresponding Domain Events
   private async replayCommand(cmd: PendingCommand): Promise<void> {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        // Simulate potential conflicts for demonstrative purpose
-        if (cmd.commandType === 'thread.complete' && cmd.baseRevision === 'outdated') {
+        if (cmd.commandType === 'proof.submit') {
+          // 1. Immediately emit proof.submitted
+          const submittedEvent: DomainEvent = {
+            id: `ev_submit_${Date.now()}`,
+            eventType: 'proof.submitted',
+            targetId: cmd.entityId,
+            payload: { notes: cmd.payload.notes, link: cmd.payload.link },
+            timestamp: new Date().toISOString(),
+          };
+          useStore.getState().applyDomainEvent(submittedEvent);
+
+          // 2. Simulate delay for backend verification (Under review -> Approved/Harmonized)
+          setTimeout(() => {
+            // Emits proof.approved
+            const approvedEvent: DomainEvent = {
+              id: `ev_approved_${Date.now()}`,
+              eventType: 'proof.approved',
+              targetId: cmd.entityId,
+              payload: {},
+              timestamp: new Date().toISOString(),
+            };
+            useStore.getState().applyDomainEvent(approvedEvent);
+
+            // Emits thread.harmonized
+            const harmonizedEvent: DomainEvent = {
+              id: `ev_harmonized_${Date.now()}`,
+              eventType: 'thread.harmonized',
+              targetId: cmd.entityId,
+              payload: { notes: cmd.payload.notes, link: cmd.payload.link },
+              timestamp: new Date().toISOString(),
+            };
+            useStore.getState().applyDomainEvent(harmonizedEvent);
+
+            // Emits attunement.increased
+            const attunementEvent: DomainEvent = {
+              id: `ev_attunement_${Date.now()}`,
+              eventType: 'attunement.increased',
+              targetId: 'player_001',
+              payload: { harmonics: 150, insight: 25, essence: 10, resonance: 15, focus: 1 },
+              timestamp: new Date().toISOString(),
+            };
+            useStore.getState().applyDomainEvent(attunementEvent);
+
+            // Emits region.unlocked
+            const regionEvent: DomainEvent = {
+              id: `ev_region_${Date.now()}`,
+              eventType: 'region.unlocked',
+              targetId: 'node_3',
+              payload: {},
+              timestamp: new Date().toISOString(),
+            };
+            useStore.getState().applyDomainEvent(regionEvent);
+
+            // Emits chronicle.entry_created
+            const chronicleEvent: DomainEvent = {
+              id: `ev_chronicle_${Date.now()}`,
+              eventType: 'chronicle.entry_created',
+              targetId: 'chronicle_001',
+              payload: {
+                title: 'Echo Gateway Fully Resonates',
+                text: 'The civic and technical pathways are now perfectly aligned. Whispering Sanctum pathway unlocked.',
+                tone: 'resonance',
+              },
+              timestamp: new Date().toISOString(),
+            };
+            useStore.getState().applyDomainEvent(chronicleEvent);
+          }, 1500);
+
+          resolve();
+        } else if (cmd.commandType === 'thread.complete' && cmd.baseRevision === 'outdated') {
           reject({
             status: 409,
             conflict: {
@@ -150,7 +219,7 @@ class SyncEngine {
         } else {
           resolve();
         }
-      }, 800);
+      }, 200);
     });
   }
 

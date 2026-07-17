@@ -5,6 +5,8 @@ import { WorldNode } from '../../domain/map';
 import { ChronicleEntry } from '../../domain/chronicle';
 import { WhisperMessage } from '../../domain/kamiya';
 import { useStore, MapNode } from '../../state/store';
+import { syncEngine } from '../sync';
+import { CommandProposal } from '../../domain/command';
 
 export class MockResoneraRepository implements ResoneraRepository {
   getPlayerProfile(): PlayerProfile {
@@ -24,7 +26,6 @@ export class MockResoneraRepository implements ResoneraRepository {
 
   getWorldNodes(): WorldNode[] {
     const nodes = useStore.getState().mapNodes;
-    // Map internal MapNode format to WorldNode domain format
     return nodes.map((node: MapNode) => ({
       id: node.id,
       kind: node.type as any,
@@ -52,7 +53,22 @@ export class MockResoneraRepository implements ResoneraRepository {
   }
 
   attuneThread(notes: string, link: string): void {
-    useStore.getState().attuneThread(notes, link);
+    const activeThread = this.getActiveThread();
+    if (activeThread.completed) return;
+
+    // Command Proposal outbox abstraction
+    const cmdProposal: CommandProposal = {
+      commandType: 'proof.submit',
+      targetId: activeThread.id,
+      summary: `Attune and Harmonize active Thread: ${activeThread.narrativeTitle}`,
+      requiresConfirmation: false,
+      changes: ['activeThread.status -> under_review'],
+    };
+
+    console.log('Dispatching Command Proposal:', cmdProposal);
+
+    // Enqueue command proposal in our offline-first outbox abstraction
+    syncEngine.enqueueCommand('proof.submit', activeThread.id, { notes, link });
   }
 
   sendWhisper(text: string): void {
@@ -68,5 +84,4 @@ export class MockResoneraRepository implements ResoneraRepository {
   }
 }
 
-// Singleton instance for easy consumption
 export const mockResoneraRepository = new MockResoneraRepository();
