@@ -21,7 +21,7 @@ export type IconName =
 export type IconProps = {
   name: IconName;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-  tone?: 'default' | 'muted' | 'resonance' | 'success' | 'warning' | 'danger' | 'essence' | 'insight' | 'growth' | 'memory';
+  tone?: 'default' | 'muted' | 'resonance' | 'harmonics' | 'success' | 'warning' | 'danger' | 'essence' | 'insight' | 'growth' | 'memory' | 'gateway';
   accessibilityLabel?: string;
 };
 
@@ -52,6 +52,8 @@ export const Icon: React.FC<IconProps> = ({
   else if (tone === 'insight') color = tokens.colors.tone.insight;
   else if (tone === 'growth') color = tokens.colors.tone.growth;
   else if (tone === 'memory') color = tokens.colors.tone.memory;
+  else if (tone === 'gateway') color = tokens.colors.tone.gateway;
+  else if (tone === 'harmonics') color = tokens.colors.tone.harmonics;
 
   const svgProps = {
     width: pixelSize,

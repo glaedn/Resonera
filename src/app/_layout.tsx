@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+// @ts-ignore
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+// @ts-ignore
 import { StatusBar } from 'expo-status-bar';
 import { tokens } from '../ui/tokens';
 

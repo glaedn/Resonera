@@ -1,4 +1,5 @@
 import React from 'react';
+// @ts-ignore
 import { Tabs } from 'expo-router';
 import { View, StyleSheet, Platform } from 'react-native';
 import { tokens } from '../../ui/tokens';
@@ -42,7 +43,7 @@ export default function TabsLayout() {
         options={{
           title: 'Resonera',
           tabBarLabel: 'Home',
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, focused }: { color: string; focused: boolean }) => (
             <Icon
               name="world.companion"
               size="md"
@@ -56,7 +57,7 @@ export default function TabsLayout() {
         options={{
           title: 'Living Map',
           tabBarLabel: 'Map',
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, focused }: { color: string; focused: boolean }) => (
             <Icon
               name="world.gateway"
               size="md"
@@ -70,7 +71,7 @@ export default function TabsLayout() {
         options={{
           title: 'Your Threads',
           tabBarLabel: 'Threads',
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, focused }: { color: string; focused: boolean }) => (
             <Icon
               name="resonera.thread"
               size="md"
@@ -84,7 +85,7 @@ export default function TabsLayout() {
         options={{
           title: 'Attunement',
           tabBarLabel: 'Attune',
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, focused }: { color: string; focused: boolean }) => (
             <Icon
               name="resonera.attune"
               size="md"
@@ -98,7 +99,7 @@ export default function TabsLayout() {
         options={{
           title: 'Chronicle Journal',
           tabBarLabel: 'Journal',
-          tabBarIcon: ({ color, focused }) => (
+          tabBarIcon: ({ color, focused }: { color: string; focused: boolean }) => (
             <Icon
               name="world.archive"
               size="md"

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform, Alert } from 'react-native';
+// @ts-ignore
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useStore } from '../../state/store';
+import { useActiveThread } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { Icon } from '../../ui/Icons';
@@ -9,7 +10,7 @@ import { Icon } from '../../ui/Icons';
 export default function ThreadCompletionScreen() {
   const router = useRouter();
   const { threadId } = useLocalSearchParams();
-  const { activeThread, attuneThread } = useStore();
+  const { activeThread, attuneThread } = useActiveThread();
 
   const [notes, setNotes] = useState('');
   const [sourceLink, setSourceLink] = useState('');
@@ -18,13 +19,21 @@ export default function ThreadCompletionScreen() {
 
   const handleSubmit = () => {
     if (!notes.trim() || !sourceLink.trim() || !criteriaChecked) {
-      alert('Please fill out all required echoes fields and check the verification criteria.');
+      if (Platform.OS === 'web') {
+        window.alert('Please fill out all required echoes fields and check the verification criteria.');
+      } else {
+        Alert.alert('Incomplete Form', 'Please fill out all required echoes fields and check the verification criteria.');
+      }
       return;
     }
 
     // Trigger state harmonization mutation
     attuneThread(notes, sourceLink);
-    alert('The thread has been successfully harmonized! Your progression results have been updated in the Chronicle and Character Growth Trees.');
+    if (Platform.OS === 'web') {
+      window.alert('The thread has been successfully harmonized! Your progression results have been updated in the Chronicle and Character Growth Trees.');
+    } else {
+      Alert.alert('Thread Harmonized', 'The thread has been successfully harmonized! Your progression results have been updated in the Chronicle and Character Growth Trees.');
+    }
     router.replace('/(tabs)/home');
   };
 
@@ -101,6 +110,8 @@ export default function ThreadCompletionScreen() {
                   styles.imageUploadBtn,
                   photoSelected && { borderColor: tokens.colors.tone.success, backgroundColor: 'rgba(132, 204, 22, 0.05)' },
                 ]}
+                accessibilityLabel="Upload screenshot of completed work"
+                accessibilityRole="button"
                 onPress={() => setPhotoSelected(!photoSelected)}
               >
                 <Icon
@@ -120,6 +131,9 @@ export default function ThreadCompletionScreen() {
               <Text style={styles.fieldSub}>*Plain Label: Verify that work matches acceptance criteria</Text>
               <Pressable
                 style={styles.checkboxRow}
+                accessibilityLabel="Confirm compliance with design guidelines checkbox"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: criteriaChecked }}
                 onPress={() => setCriteriaChecked(!criteriaChecked)}
               >
                 <View style={[styles.checkbox, criteriaChecked && styles.checkboxSelected]}>
@@ -151,17 +165,32 @@ export default function ThreadCompletionScreen() {
 
           {/* Action CTAs */}
           <View style={styles.actionsBlock}>
-            <Pressable style={styles.submitBtn} onPress={handleSubmit}>
+            <Pressable
+              style={styles.submitBtn}
+              accessibilityLabel="Attune and Harmonize Thread"
+              accessibilityRole="button"
+              onPress={handleSubmit}
+            >
               <Icon name="resonera.attune" size="sm" tone="resonance" />
               <Text style={styles.submitBtnText}>Attune & Harmonize Thread</Text>
             </Pressable>
 
             <View style={styles.actionRow}>
-              <Pressable style={styles.secondaryBtn} onPress={() => router.push('/whisper')}>
+              <Pressable
+                style={styles.secondaryBtn}
+                accessibilityLabel="Ask Kamiya for Advice"
+                accessibilityRole="button"
+                onPress={() => router.push('/whisper')}
+              >
                 <Icon name="world.companion" size="sm" tone="muted" />
                 <Text style={styles.secondaryBtnText}>Ask Kamiya for Advice</Text>
               </Pressable>
-              <Pressable style={styles.secondaryBtn} onPress={() => router.back()}>
+              <Pressable
+                style={styles.secondaryBtn}
+                accessibilityLabel="Return Later"
+                accessibilityRole="button"
+                onPress={() => router.back()}
+              >
                 <Text style={[styles.secondaryBtnText, { marginLeft: 0 }]}>Return Later</Text>
               </Pressable>
             </View>

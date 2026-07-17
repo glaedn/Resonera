@@ -1,14 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+// @ts-ignore
 import { useRouter } from 'expo-router';
-import { useStore } from '../../state/store';
+import { useActiveThread } from '../../state/hooks';
 import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { Icon } from '../../ui/Icons';
 
 export default function ThreadsScreen() {
   const router = useRouter();
-  const { activeThread, todayThreads, completeActiveThreadStep } = useStore();
+  const { activeThread, todayThreads, completeActiveThreadStep } = useActiveThread();
 
   return (
     <View style={styles.root}>
@@ -40,6 +41,9 @@ export default function ThreadsScreen() {
                   <Pressable
                     key={step.id}
                     style={styles.stepRow}
+                    accessibilityLabel={`Step: ${step.label}. ${step.completed ? 'Completed' : 'Tap to complete'}`}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: step.completed }}
                     onPress={() => {
                       if (!step.completed) {
                         completeActiveThreadStep(step.id);
@@ -99,6 +103,8 @@ export default function ThreadsScreen() {
                   styles.ctaButton,
                   activeThread.completed && { backgroundColor: tokens.colors.surface.panelStrong },
                 ]}
+                accessibilityLabel={activeThread.completed ? 'View Character Attunement' : 'Prepare and Submit Echoes'}
+                accessibilityRole="button"
                 onPress={() => {
                   if (activeThread.completed) {
                     router.push('/(tabs)/attune');

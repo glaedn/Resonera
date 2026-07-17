@@ -18,10 +18,21 @@ export const ResourceChip: React.FC<ResourceChipProps> = ({
   tone,
   onPress,
 }) => {
+  // Safe helper to get color token safely avoiding indexing error on 'default' which is not in tokens.colors.tone
+  const getToneColor = (t: ResourceChipProps['tone']) => {
+    if (t === 'default') return tokens.colors.text.primary;
+    return tokens.colors.tone[t];
+  };
+
+  const getIconTone = (t: ResourceChipProps['tone']) => {
+    if (t === 'harmonics') return 'resonance'; // Use resonance color as icon tone fallback for harmonics
+    return t;
+  };
+
   return (
     <Pressable style={styles.container} onPress={onPress}>
-      <View style={[styles.iconWrapper, { backgroundColor: `${tokens.colors.tone[tone]}20` }]}>
-        <Icon name={name} size="sm" tone={tone} />
+      <View style={[styles.iconWrapper, { backgroundColor: `${getToneColor(tone)}20` }]}>
+        <Icon name={name} size="sm" tone={getIconTone(tone)} />
       </View>
       <View style={styles.textWrapper}>
         <Text style={styles.amount}>{amount}</Text>
