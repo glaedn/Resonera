@@ -1,279 +1,38 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, Platform } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useKamiyaSession, useActiveThread } from '../state/hooks';
+import { runtimeConfig } from '../config/runtime';
+import { useWorldState } from '../data/queries';
+import { useStore } from '../state/store';
 import { tokens } from '../ui/tokens';
-import { Icon } from '../ui/Icons';
+
+type Card = { id: string; kind: string; title: string; subtitle?: string; body?: string; actions?: Array<{ id: string; label: string; command?: string }> };
+type Message = { id: string; role: 'user' | 'assistant' | 'system'; content: string; createdAt: string; cards?: Card[] };
+type Scope = 'private' | 'split_party' | 'shared_party';
 
 export default function WhisperConsole() {
-  const router = useRouter();
-  const { whisperHistory, sendWhisper, selectChoice } = useKamiyaSession();
-  const { activeThread } = useActiveThread();
-  const [inputText, setInputText] = useState('');
-  const scrollViewRef = useRef<ScrollView>(null);
-
-  const handleSend = () => {
-    if (!inputText.trim()) return;
-    sendWhisper(inputText);
-    setInputText('');
-  };
-
-  useEffect(() => {
-    // Auto-scroll conversation to bottom
-    setTimeout(() => {
-      scrollViewRef.current?.scrollToEnd({ animated: true });
-    }, 100);
-  }, [whisperHistory]);
-
-  return (
-    <View style={styles.root}>
-      {/* Current Active Thread Context Summary */}
-      <View style={styles.threadContext}>
-        <View style={styles.threadContextLeft}>
-          <Icon name="resonera.thread" size="xs" tone="resonance" />
-          <Text style={styles.contextLabel}>ACTIVE CONTEXT:</Text>
-          <Text style={styles.contextTitle} numberOfLines={1}>
-            {activeThread.narrativeTitle}
-          </Text>
-        </View>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityLabel="Close Whisper Console"
-          accessibilityRole="button"
-          style={styles.closeBtn}
-        >
-          <Icon name="utility.close" size="sm" tone="muted" />
-        </Pressable>
-      </View>
-
-      {/* Conversation Stream */}
-      <ScrollView
-        ref={scrollViewRef}
-        style={styles.chatStream}
-        contentContainerStyle={styles.chatContent}
-      >
-        {whisperHistory.map((msg) => {
-          const isKamiya = msg.sender === 'kamiya';
-          const isSystem = msg.sender === 'system';
-
-          return (
-            <View key={msg.id} style={styles.msgWrapper}>
-              {isKamiya && (
-                <View style={styles.kamiyaHeader}>
-                  <Text style={styles.kamiyaEmoji}>🦉</Text>
-                  <Text style={styles.kamiyaRole}>KAMIYA • {msg.role?.toUpperCase()}</Text>
-                </View>
-              )}
-
-              <View
-                style={[
-                  styles.bubble,
-                  isKamiya ? styles.bubbleKamiya : isSystem ? styles.bubbleSystem : styles.bubbleUser,
-                ]}
-              >
-                <Text style={styles.msgText}>{msg.text}</Text>
-              </View>
-
-              {/* Render Structured Choice Cards */}
-              {isKamiya && msg.choices && (
-                <View style={styles.choicesRow}>
-                  {msg.choices.map((choice) => (
-                    <Pressable
-                      key={choice.id}
-                      style={styles.choiceCard}
-                      accessibilityLabel={`Choice: ${choice.label}`}
-                      accessibilityRole="button"
-                      onPress={() => selectChoice(choice.id, choice.action)}
-                    >
-                      <Text style={styles.choiceLabel}>{choice.label}</Text>
-                      <View style={styles.choiceArrow}>
-                        <Icon name="resonera.resonance" size="xs" tone="resonance" />
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </ScrollView>
-
-      {/* Input Console Bar */}
-      <View style={styles.inputConsole}>
-        <View style={styles.voiceIndicator}>
-          <Icon name="utility.microphone" size="sm" tone="muted" />
-        </View>
-
-        <TextInput
-          style={styles.input}
-          value={inputText}
-          onChangeText={setInputText}
-          placeholder="Type or whisper your intent..."
-          placeholderTextColor={tokens.colors.text.tertiary}
-          onSubmitEditing={handleSend}
-          {...Platform.select({
-            web: {
-              outlineStyle: 'none',
-            },
-            default: {},
-          }) as any}
-        />
-
-        <Pressable
-          style={styles.sendBtn}
-          accessibilityLabel="Send Whisper message"
-          accessibilityRole="button"
-          onPress={handleSend}
-        >
-          <Icon name="resonera.resonance" size="sm" tone="resonance" />
-        </Pressable>
-      </View>
-    </View>
-  );
+  const router = useRouter(); const world = useWorldState();
+  const input = useStore(state => state.whisperDraft); const setInput = useStore(state => state.setWhisperDraft);
+  const [scope, setScope] = useState<Scope>('private'); const [busy, setBusy] = useState(false); const [session, setSession] = useState<Record<string, unknown>>({ currentQuestProjectId: runtimeConfig.projectId });
+  const [messages, setMessages] = useState<Message[]>([{ id:'welcome',role:'assistant',content:'I am listening. We can inspect the active task, prepare evidence, or read the settlement ledger. I will preview consequential actions before asking you to confirm.',createdAt:new Date().toISOString() }]);
+  const scroll = useRef<ScrollView>(null);
+  const cerbanimoOrigin = runtimeConfig.apiBaseUrl.replace(/\/api\/v1\/?$/, '');
+  async function send(command?: string) {
+    const text = (command || input).trim(); if (!text || busy) return;
+    const user: Message = { id:`u-${Date.now()}`,role:'user',content:text,createdAt:new Date().toISOString() }; const history=[...messages,user]; setMessages(history); setInput(''); setBusy(true);
+    try {
+      const response = await fetch(`${runtimeConfig.kamiyaApiUrl}/api/chat/turn`, { method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ message:text,history,session,channel:'sdk',auth:{isLoggedIn:Boolean(runtimeConfig.apiToken),displayName:'Resonera Attuner',cerbanimoApiUrl:cerbanimoOrigin,cerbanimoToken:runtimeConfig.apiToken,permissions:['projects:read','tasks:read','tasks:submit','actions:write'],channel:'sdk',workspaceId:scope === 'shared_party' ? `project:${runtimeConfig.projectId}` : undefined} }) });
+      const body = await response.json(); if (!response.ok) throw new Error(body.error || 'Kamiya could not answer.');
+      setSession(body.session || session); setMessages(current => [...current, body.message]);
+    } catch (error) { setMessages(current => [...current,{id:`e-${Date.now()}`,role:'system',content:(error as Error).message,createdAt:new Date().toISOString()}]); }
+    finally { setBusy(false); setTimeout(()=>scroll.current?.scrollToEnd({animated:true}),40); }
+  }
+  return <View style={s.root}>
+    <View style={s.header}><View style={{flex:1}}><Text style={s.kicker}>ACTIVE CONTEXT · {world.data?.region.title || 'UNBOUND'}</Text><Text style={s.title}>Whisper Console</Text></View><Pressable accessibilityLabel="Close" onPress={()=>router.back()}><Text style={s.close}>×</Text></Pressable></View>
+    <View style={s.scopeRow}>{(['private','split_party','shared_party'] as const).map(value=><Pressable key={value} onPress={()=>setScope(value)} style={[s.scope,scope===value&&s.scopeOn]}><Text style={s.scopeText}>{value.replaceAll('_',' ')}</Text></Pressable>)}</View>
+    <Text style={s.scopeNote}>{scope==='private'?'Only you and Kamiya; the saved Cerbanimo chat belongs to your account.':scope==='split_party'?'Encounter context is labeled for a smaller expedition; participant invitations are a flagged next slice.':'World events are shared now. Live multi-user NPC chat awaits the group-channel contract and is not falsely simulated.'}</Text>
+    <ScrollView ref={scroll} style={s.stream} contentContainerStyle={s.streamContent}>{messages.map(msg=><View key={msg.id} style={[s.bubble,msg.role==='user'?s.user:msg.role==='system'?s.system:s.kamiya]}><Text style={s.role}>{msg.role==='assistant'?'KAMIYA':msg.role.toUpperCase()}</Text><Text style={s.message}>{msg.content}</Text>{msg.cards?.map(card=><View key={card.id} style={s.card}><Text style={s.cardKind}>{card.kind.replaceAll('_',' ')}</Text><Text style={s.cardTitle}>{card.title}</Text>{card.subtitle&&<Text style={s.cardText}>{card.subtitle}</Text>}{card.body&&<Text style={s.cardText}>{card.body}</Text>}{card.actions?.map(action=><Pressable key={action.id} style={s.cardAction} onPress={()=>action.command&&send(action.command)}><Text style={s.cardActionText}>{action.label}</Text></Pressable>)}</View>)}</View>)}</ScrollView>
+    <View style={s.compose}><TextInput accessibilityLabel="Message Kamiya" value={input} onChangeText={setInput} style={s.input} placeholder="Ask about this quest…" placeholderTextColor="#75697e" onSubmitEditing={()=>send()} /><Pressable accessibilityLabel="Send" style={s.send} onPress={()=>send()}>{busy?<ActivityIndicator color="#fff"/>:<Text style={s.sendText}>Send</Text>}</Pressable></View>
+  </View>;
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: tokens.colors.surface.night,
-  },
-  threadContext: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: tokens.colors.surface.void,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  threadContextLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  contextLabel: {
-    color: tokens.colors.text.tertiary,
-    fontSize: 10,
-    fontWeight: 'bold',
-    marginLeft: tokens.spacing.xs,
-  },
-  contextTitle: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: 'bold',
-    marginLeft: 6,
-    flex: 1,
-  },
-  closeBtn: {
-    padding: tokens.spacing.xs,
-  },
-  chatStream: {
-    flex: 1,
-  },
-  chatContent: {
-    padding: tokens.spacing.md,
-    paddingBottom: 40,
-  },
-  msgWrapper: {
-    marginBottom: tokens.spacing.lg,
-  },
-  kamiyaHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-    gap: tokens.spacing.xs,
-  },
-  kamiyaEmoji: {
-    fontSize: 16,
-  },
-  kamiyaRole: {
-    color: tokens.colors.text.tertiary,
-    fontSize: 9,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
-  },
-  bubble: {
-    borderRadius: tokens.radii.lg,
-    padding: tokens.spacing.md,
-    maxWidth: '85%',
-  },
-  bubbleKamiya: {
-    backgroundColor: tokens.colors.surface.panel,
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.15)',
-    alignSelf: 'flex-start',
-  },
-  bubbleUser: {
-    backgroundColor: tokens.colors.surface.panelStrong,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    alignSelf: 'flex-end',
-  },
-  bubbleSystem: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.02)',
-    alignSelf: 'center',
-  },
-  msgText: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.body,
-    lineHeight: 18,
-  },
-  choicesRow: {
-    marginTop: tokens.spacing.md,
-    gap: tokens.spacing.sm,
-    maxWidth: '85%',
-  },
-  choiceCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'rgba(168, 85, 247, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.25)',
-    borderRadius: tokens.radii.lg,
-    padding: tokens.spacing.md,
-  },
-  choiceLabel: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: '500',
-    flex: 1,
-  },
-  choiceArrow: {
-    marginLeft: tokens.spacing.sm,
-  },
-  inputConsole: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: tokens.colors.surface.void,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  voiceIndicator: {
-    padding: tokens.spacing.sm,
-  },
-  input: {
-    flex: 1,
-    color: tokens.colors.text.primary,
-    backgroundColor: tokens.colors.surface.panelStrong,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: tokens.radii.full,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-    marginHorizontal: tokens.spacing.sm,
-    fontSize: tokens.typography.sizes.body,
-  },
-  sendBtn: {
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
-    borderRadius: tokens.radii.full,
-    padding: tokens.spacing.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-});
+const s=StyleSheet.create({root:{flex:1,backgroundColor:tokens.colors.surface.void},header:{flexDirection:'row',alignItems:'center',padding:16,borderBottomWidth:1,borderBottomColor:'#2d2337'},kicker:{color:'#8ef2df',fontSize:9,fontWeight:'900',letterSpacing:1},title:{color:'#fff',fontSize:22,fontWeight:'900',marginTop:3},close:{color:'#b4a5bd',fontSize:32,padding:6},scopeRow:{flexDirection:'row',gap:6,paddingHorizontal:14,paddingTop:10},scope:{flex:1,alignItems:'center',padding:8,borderRadius:10,backgroundColor:'#1d1525'},scopeOn:{backgroundColor:'#31504b',borderWidth:1,borderColor:'#8ef2df'},scopeText:{color:'#d6c8de',fontSize:10,textTransform:'capitalize'},scopeNote:{color:'#756b7b',fontSize:9,lineHeight:13,paddingHorizontal:16,paddingTop:7},stream:{flex:1},streamContent:{padding:14,gap:10},bubble:{padding:13,borderRadius:15,maxWidth:'92%'},kamiya:{backgroundColor:'#1c1425',alignSelf:'flex-start',borderWidth:1,borderColor:'#3e2c4d'},user:{backgroundColor:'#40305c',alignSelf:'flex-end'},system:{backgroundColor:'#34202b',alignSelf:'center'},role:{color:'#a98bd1',fontSize:8,fontWeight:'900',letterSpacing:1},message:{color:'#eee5f2',lineHeight:18,marginTop:4},card:{padding:12,backgroundColor:'#110c17',borderRadius:12,marginTop:9,borderLeftWidth:2,borderLeftColor:'#8ef2df'},cardKind:{color:'#8ef2df',fontSize:8,textTransform:'uppercase'},cardTitle:{color:'#fff',fontWeight:'900',marginTop:4},cardText:{color:'#a89dad',fontSize:11,lineHeight:16,marginTop:4},cardAction:{padding:9,backgroundColor:'#53387a',borderRadius:9,marginTop:8,alignItems:'center'},cardActionText:{color:'#fff',fontWeight:'800',fontSize:11},compose:{flexDirection:'row',padding:12,gap:8,borderTopWidth:1,borderTopColor:'#2c2236'},input:{flex:1,color:'#fff',backgroundColor:'#17101f',borderRadius:13,paddingHorizontal:12},send:{width:65,alignItems:'center',justifyContent:'center',backgroundColor:'#604091',borderRadius:13},sendText:{color:'#fff',fontWeight:'900'}});

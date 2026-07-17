@@ -3,13 +3,19 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { tokens } from '../ui/tokens';
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { networkMode: 'always' }, mutations: { networkMode: 'online' } },
+});
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <StatusBar style="light" />
-      <View style={styles.webContainer}>
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <View style={styles.webContainer}>
         <Stack
           screenOptions={{
             headerStyle: {
@@ -35,7 +41,7 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
-            name="completion/[threadId]"
+            name="completion/[taskId]"
             options={{
               title: 'Harmonize Thread',
               presentation: 'modal',
@@ -49,8 +55,9 @@ export default function RootLayout() {
             }}
           />
         </Stack>
-      </View>
-    </SafeAreaProvider>
+        </View>
+      </SafeAreaProvider>
+    </QueryClientProvider>
   );
 }
 

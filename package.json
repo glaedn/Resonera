@@ -3,24 +3,34 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start --web --port 3000",
+    "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web --port 3000",
-    "ts:check": "tsc",
+    "ts:check": "tsc --noEmit",
     "dev": "expo start --web --port 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "test": "python verify_app.py"
+    "test": "vitest run",
+    "guard:generated": "node scripts/check-generated-twins.mjs",
+    "contract:sync": "node scripts/sync-cerbanimo-contract.mjs",
+    "smoke:web": "expo export --platform web --output-dir dist/web",
+    "smoke:android": "expo export --platform android --output-dir dist/android",
+    "verify": "pnpm guard:generated && pnpm typecheck && pnpm lint && pnpm test && pnpm smoke:web && pnpm smoke:android"
   },
   "dependencies": {
+    "@babel/runtime": "^7.29.7",
     "@expo/metro-runtime": "~3.2.1",
+    "@react-native/assets-registry": "0.74.87",
+    "@tanstack/react-query": "^5.83.0",
     "expo": "~51.0.28",
+    "expo-asset": "~10.0.10",
     "expo-constants": "~16.0.2",
     "expo-linking": "~6.3.1",
     "expo-router": "~3.5.21",
+    "expo-sqlite": "~14.0.6",
     "expo-status-bar": "~1.12.1",
     "react": "18.2.0",
     "react-dom": "18.2.0",
@@ -36,12 +46,14 @@
     "@types/react": "~18.2.45",
     "@typescript-eslint/eslint-plugin": "^8.64.0",
     "@typescript-eslint/parser": "^8.64.0",
+    "babel-preset-expo": "11.0.15",
     "eslint": "8.57.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-native": "^5.0.0",
     "prettier": "^3.9.5",
-    "typescript": "~5.3.3"
+    "typescript": "~5.3.3",
+    "vitest": "^1.6.1"
   },
   "private": true
 }

@@ -3,9 +3,11 @@ import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { tokens } from '../../ui/tokens';
 import { Icon } from '../../ui/Icons';
+import { WhisperBar } from '../../features/whisper/WhisperBar';
 
 export default function TabsLayout() {
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: true,
@@ -108,5 +110,7 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    <WhisperBar />
+    </>
   );
 }

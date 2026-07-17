@@ -1,56 +1,28 @@
-name: Resonera Client CI
+name: Resonera Client Gates
 
 on:
   push:
-    branches: [ main, 'jules-*' ]
+    branches: [main, 'codex/**', 'jules-*']
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: 22.x
-
-    - name: Install pnpm
-      uses: pnpm/action-setup@v3
-      with:
-        version: 10.x
-
-    - name: Install Node dependencies
-      run: pnpm install --no-frozen-lockfile
-
-    - name: Check TypeScript compilation
-      run: pnpm run ts:check
-
-    - name: Set up Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-
-    - name: Install Python dependencies & Playwright
-      run: |
-        python -m pip install --upgrade pip
-        pip install playwright
-        playwright install chromium
-
-    - name: Start Interactive Prototype Server
-      run: |
-        node server.js > /tmp/prototype_server.log 2>&1 &
-        sleep 3
-
-    - name: Run E2E Visual Verification with Playwright
-      run: python verify_app.py
-
-    - name: Archive visual verification screenshot
-      uses: actions/upload-artifact@v4
-      with:
-        name: prototype-screenshot
-        path: prototype_screenshot.png
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm guard:generated
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Expo web smoke bundle
+        run: pnpm smoke:web
+      - name: Expo Android smoke bundle
+        run: pnpm smoke:android

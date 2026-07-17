@@ -1,0 +1,121 @@
+/**
+ * Generated contract snapshot from @cerbanimo/api-contract 1.0.0.
+ * Refresh with `pnpm contract:sync`; do not add client-only authoritative fields.
+ */
+export const CERBANIMO_CONTRACT_VERSION = '1.0.0' as const;
+
+export type TaskStatus =
+  | 'pending'
+  | 'active'
+  | 'in_progress'
+  | 'submitted'
+  | 'under_review'
+  | 'accepted_pending_settlement'
+  | 'completed'
+  | 'blocked';
+
+export interface CommandActionPreview {
+  id: string;
+  status: string;
+  preview_payload?: {
+    title?: string;
+    summary?: string;
+    effects?: string[];
+    confirmationRequired?: boolean;
+  };
+}
+
+export interface AcceptanceSettlement {
+  settlementId: string;
+  status: 'queued' | 'processing' | 'completed' | 'blocked' | 'failed' | 'cancelled';
+  task?: { id: string | number; title?: string; status?: string };
+  project?: { id: string | number; title?: string; status?: string };
+  rewards?: {
+    contributor?: Array<{ amount: number; tokenType: string; postedAt?: string | null }>;
+    peerReviewers?: Array<{ amount: number; tokenType: string; postedAt?: string | null }>;
+    pmReviewer?: Array<{ amount: number; tokenType: string; postedAt?: string | null }>;
+  };
+  skillChanges?: Array<{ skillId: string | number; xpDelta: number; previousXp: number; newXp: number; previousLevel: number; newLevel: number; levelChanged: boolean }>;
+  activatedTasks?: Array<{ id: string | number; name?: string; status?: string }>;
+  storyEvent?: { created?: boolean; eventId?: string | null } | null;
+  lastError?: { code?: string; message?: string; retryable?: boolean } | null;
+  effectSummary?: Record<string, number>;
+  allowedActions?: { confirm?: boolean; retry?: boolean; cancel?: boolean };
+}
+
+export interface CanonicalTask {
+  id: string | number;
+  projectId: string | number;
+  title: string;
+  objective?: string;
+  status: TaskStatus | string;
+  dependencies: Array<string | number>;
+  rewardPreview?: { tokenAmount?: number; tokenType?: string; xp?: number } | null;
+  skill?: { id?: string | number; name?: string } | null;
+  settlement?: AcceptanceSettlement | null;
+  allowedActions: {
+    view?: boolean;
+    submitEvidence?: boolean;
+    viewEvidence?: boolean;
+    settle?: boolean;
+    retrySettlement?: boolean;
+  };
+}
+
+export interface DomainEventEnvelope {
+  id: string | number;
+  eventType: string;
+  projectId?: string | number;
+  taskId?: string | number;
+  timestamp?: string;
+  payload: Record<string, unknown>;
+}
+
+export interface WorldState {
+  contractVersion: string;
+  region: { id: string; projectId: number; title: string; realmType: string; status: string; communityId?: number | null };
+  project?: Record<string, unknown>;
+  questProfile?: Record<string, unknown>;
+  party?: unknown;
+  tasks: CanonicalTask[];
+  activeTaskId: string | number | null;
+  chronicle: Array<Record<string, unknown>>;
+  resources: {
+    tokenType: string;
+    balance: number;
+    experience?: Array<{
+      id?: string | number;
+      name?: string;
+      skillName?: string;
+      level?: number;
+      exp?: number;
+      xp?: number;
+    }>;
+  };
+  events: DomainEventEnvelope[];
+  eventCursor: string | number | null;
+  featureFlags: Record<string, boolean>;
+}
+
+export interface EvidenceDraft {
+  taskId: string;
+  summary: string;
+  reflection: string;
+  sourceUrl: string;
+  criteriaChecked: boolean;
+  encounterMode: 'off' | 'private' | 'split_party' | 'shared_party';
+  rewardPolicy: 'equal' | 'leader_weighted';
+  partyLeaderUserId?: string;
+  updatedAt: string;
+}
+
+export interface EvidenceBundle {
+  id: string | number;
+  task_id: string | number;
+  status: string;
+  summary?: string;
+  reflection?: string;
+  encounter_context?: Record<string, unknown>;
+  items?: Array<Record<string, unknown>>;
+  actionId?: string | number;
+}
