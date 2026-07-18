@@ -4,7 +4,7 @@
 
 Resonera is the player-facing experience for the Cerbanimo ecosystem. Real intentions become **Threads**, project dependencies become **luminous paths**, meaningful work becomes **attunement**, and completed outcomes visibly change the world.
 
-> Current audited status: a single-player, server-backed vertical slice is functional on web/Expo. Party/encounter scopes are metadata, the atlas is a static atmosphere layer with live nodes, and multiplayer, venues, avatars, combat/quizzes, audio, photo upload, native offline replay, and production authentication are not implemented. See [docs/core-world-v1-audit.md](docs/core-world-v1-audit.md).
+> Current audited status: a single-player, server-backed vertical slice is functional on web and a native API 34 emulator build. Party/encounter scopes are metadata, the atlas is a static atmosphere layer with live nodes, and multiplayer, venues, avatars, combat/quizzes, audio, photo upload, native offline replay, and production authentication are not implemented. See [docs/core-world-v1-audit.md](docs/core-world-v1-audit.md).
 
 Kamiya, the Lorekeeper, acts as the persistent Game Master and executive companion. She helps the player interpret goals, choose next steps, prepare for real-world work, reflect on results, and coordinate with other people without replacing deterministic controls.
 
@@ -284,6 +284,7 @@ LLM provider keys, Cerbanimo service credentials, signing secrets, and privilege
 | `GAME_MECHANICS.md` | Progression, currencies, Threads, maps, parties, rewards, and balancing |
 | `AI.md` | Kamiya architecture, prompts, tools, memory, structured output, and evaluation |
 | `CONTRIBUTING.md` | Setup, workflow, testing, pull requests, assets, and definition of done |
+| `docs/android-validation-20260718.md` | Audited API 34 APK build, install, launch, and screenshot evidence |
 
 ## Architecture Boundary
 
@@ -310,7 +311,7 @@ A feature is not done until it:
 
 ## Project Status
 
-Pre-production. The first server-backed single-player read/submit/settlement slice exists; creation, native Android release validation, production identity, multiplayer communication, richer evidence, and the broader game overlay remain future work.
+Pre-production. The first server-backed single-player read/submit/settlement slice and an API 34 debug-emulator pass exist; creation, Android release signing and physical-device coverage, production identity, multiplayer communication, richer evidence, and the broader game overlay remain future work.
 
 ## Official Technology References
 

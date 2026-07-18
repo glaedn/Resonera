@@ -10,6 +10,7 @@ Resonera currently delivers a single-player, server-backed vertical slice. Cerba
 - Review/settlement status and exact server-authored reward entries are shown without client-side minting.
 - World snapshot, cursor, and draft caching provide read/draft continuity; a real web reload under network failure is integration-tested.
 - Contract version/digest is fail-closed on every Cerbanimo request.
+- A clean native debug APK build, install, cold launch, and rendered UI pass is recorded in [android-validation-20260718.md](android-validation-20260718.md).
 
 ## Prototype or unimplemented
 
@@ -18,6 +19,6 @@ Resonera currently delivers a single-player, server-backed vertical slice. Cerba
 - The atlas is not a community-region generator. Venues, markets, dungeon chains, avatars, animated NPCs, combat/quizzes, spatial audio, photo/file upload, and live group chat are not implemented.
 - Offline submissions are not queued or authoritative. The current web adapter uses local storage; native SQLite replay is future work.
 - `EXPO_PUBLIC_CERBANIMO_API_TOKEN` is permitted only for development or disposable E2E builds. Production requires real login/session exchange and secure platform storage.
-- Expo Android export proves bundling only. Native APK/emulator/device validation is a separate release gate.
+- Expo Android export and an API 34 emulator debug-APK pass are complete. Release signing, Play Store packaging, performance/accessibility certification, and physical-device coverage remain separate release gates.
 
 Future flags remain off and must not be described as shipped behavior.

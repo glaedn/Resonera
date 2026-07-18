@@ -3,6 +3,12 @@ const publicApiToken = process.env.EXPO_PUBLIC_CERBANIMO_API_TOKEN || process.en
 export function allowsInsecureStaticToken(nodeEnv?: string, explicitTestOptIn?: string): boolean {
   return nodeEnv !== 'production' || explicitTestOptIn === 'true';
 }
+
+export function projectIdFromLocation(location?: { search?: string } | null): string {
+  if (!location?.search) return '';
+  return new URLSearchParams(location.search).get('projectId') || '';
+}
+
 const allowInsecureStaticToken = allowsInsecureStaticToken(
   process.env.NODE_ENV,
   process.env.EXPO_PUBLIC_ALLOW_INSECURE_TEST_TOKEN,
@@ -15,9 +21,10 @@ export const runtimeConfig = Object.freeze({
   apiToken: allowInsecureStaticToken ? publicApiToken : '',
   insecureStaticTokenEnabled: Boolean(publicApiToken && allowInsecureStaticToken),
   get projectId() {
-    const queryProjectId = typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('projectId') || ''
-      : '';
+    // React Native defines `window` but not the browser-only `window.location`.
+    const queryProjectId = projectIdFromLocation(
+      typeof window !== 'undefined' ? window.location : undefined,
+    );
     return queryProjectId || environmentProjectId;
   },
   kamiyaApiUrl: (process.env.EXPO_PUBLIC_KAMIYA_API_URL || 'http://localhost:4177').replace(/\/$/, ''),
