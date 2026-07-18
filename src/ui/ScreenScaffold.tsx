@@ -9,11 +9,7 @@ type ScreenScaffoldProps = {
   style?: any;
 };
 
-export const ScreenScaffold: React.FC<ScreenScaffoldProps> = ({
-  children,
-  scrollable = true,
-  style,
-}) => {
+export const ScreenScaffold: React.FC<ScreenScaffoldProps> = ({ children, scrollable = true, style }) => {
   const Container = scrollable ? ScrollView : View;
 
   return (
@@ -40,7 +36,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 100, // Space for bottom tabs and whisper bar
+    paddingBottom: 156, // Keep final content above bottom tabs and the persistent whisper bar.
     maxWidth: Platform.OS === 'web' ? 600 : undefined,
     width: Platform.OS === 'web' ? '100%' : undefined,
     alignSelf: Platform.OS === 'web' ? 'center' : undefined,

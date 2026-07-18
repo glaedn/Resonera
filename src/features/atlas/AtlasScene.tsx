@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Animated, ImageBackground, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
-import { projectCoverPoint, type AtlasPoint, type AtlasSceneNode } from './atlasModel';
+import type { AtlasPoint, AtlasSceneNode } from './atlasModel';
 
 const DIAGONAL_POINTS: AtlasPoint[] = [
   { x: 16, y: 82 },
@@ -51,12 +51,14 @@ function AtlasMarker({
   point,
   selectedId,
   plain,
+  compact,
   onSelect,
 }: {
   node: AtlasSceneNode;
   point: AtlasPoint;
   selectedId: string | null;
   plain: boolean;
+  compact: boolean;
   onSelect: (node: AtlasSceneNode) => void;
 }) {
   const chosen = selectedId === node.id;
@@ -73,12 +75,18 @@ function AtlasMarker({
 
   const color = statusColor(node.status);
   return (
-    <Animated.View style={[styles.markerWrap, { left: `${point.x}%`, top: `${point.y}%`, opacity }]}>
+    <Animated.View
+      style={[
+        styles.markerWrap,
+        compact && styles.markerWrapCompact,
+        { left: `${point.x}%`, top: `${point.y}%`, opacity },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${plain ? node.plainLabel : node.loreLabel}. ${node.skillTags.join(', ')}. ${node.status}.`}
         onPress={() => onSelect(node)}
-        style={styles.markerPressable}
+        style={[styles.markerPressable, compact && styles.markerPressableCompact]}
       >
         <View style={[styles.orbHalo, chosen && { borderColor: color, shadowColor: color }]}>
           <View style={[styles.orb, { borderColor: color }, chosen && { backgroundColor: color }]}>
@@ -87,13 +95,13 @@ function AtlasMarker({
             </Text>
           </View>
         </View>
-        <View style={[styles.label, chosen && styles.labelChosen]}>
-          <Text numberOfLines={2} style={styles.labelText}>
+        <View style={[styles.label, compact && styles.labelCompact, chosen && styles.labelChosen]}>
+          <Text numberOfLines={2} style={[styles.labelText, compact && styles.labelTextCompact]}>
             {plain ? node.plainLabel : node.loreLabel}
           </Text>
           <View style={styles.tagRow}>
             {node.skillTags.slice(0, 2).map((tag) => (
-              <Text numberOfLines={1} key={tag} style={styles.tag}>
+              <Text numberOfLines={1} key={tag} style={[styles.tag, compact && styles.tagCompact]}>
                 {tag}
               </Text>
             ))}
@@ -125,21 +133,13 @@ export function AtlasScene({
   connections?: Array<[string, string]>;
   tileLabel?: string;
 }) {
-  const [layout, setLayout] = useState({ width: 0, height: 0 });
   const selected = nodes.find((node) => node.id === selectedId) || null;
   const pointById = useMemo(
     () =>
       Object.fromEntries(
-        nodes.map((node, index) => [
-          node.id,
-          projectCoverPoint(
-            points?.[node.id] || DIAGONAL_POINTS[index % DIAGONAL_POINTS.length],
-            layout.width,
-            layout.height
-          ),
-        ])
+        nodes.map((node, index) => [node.id, points?.[node.id] || DIAGONAL_POINTS[index % DIAGONAL_POINTS.length]])
       ),
-    [layout.height, layout.width, nodes, points]
+    [nodes, points]
   );
   const routePoints = nodes.map((node) => pointById[node.id]);
   const source = image === 'community' ? COMMUNITY_CENTER_IMAGE : WORLD_ATLAS_IMAGE;
@@ -149,7 +149,6 @@ export function AtlasScene({
       <ImageBackground
         source={source}
         resizeMode="cover"
-        onLayout={(event) => setLayout(event.nativeEvent.layout)}
         style={styles.scene}
         imageStyle={[styles.sceneImage, plain && styles.sceneImagePlain]}
       >
@@ -191,6 +190,7 @@ export function AtlasScene({
             point={pointById[node.id]}
             selectedId={selectedId}
             plain={plain}
+            compact={!points}
             onSelect={onSelect}
           />
         ))}
@@ -229,7 +229,7 @@ export function AtlasScene({
 const styles = StyleSheet.create({
   sceneWrap: { marginHorizontal: 12, marginBottom: 14 },
   scene: {
-    height: 430,
+    aspectRatio: 1.5,
     borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1,
@@ -253,8 +253,10 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 1,
   },
-  markerWrap: { position: 'absolute', width: 106, marginLeft: -53, marginTop: -18, alignItems: 'center' },
-  markerPressable: { width: 106, alignItems: 'center', minHeight: 70 },
+  markerWrap: { position: 'absolute', width: 120, marginLeft: -60, marginTop: -18, alignItems: 'center' },
+  markerWrapCompact: { width: 108, marginLeft: -54 },
+  markerPressable: { width: 120, alignItems: 'center', minHeight: 74 },
+  markerPressableCompact: { width: 108 },
   orbHalo: {
     width: 42,
     height: 42,
@@ -279,7 +281,7 @@ const styles = StyleSheet.create({
   orbRune: { color: '#fff', fontSize: 11, fontWeight: '900' },
   orbRuneChosen: { color: '#120c1d' },
   label: {
-    maxWidth: 106,
+    maxWidth: 120,
     marginTop: 3,
     alignItems: 'center',
     paddingHorizontal: 5,
@@ -290,15 +292,17 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(205,178,229,.18)',
   },
   labelChosen: { backgroundColor: 'rgba(28,18,39,.96)', borderColor: '#c79cff' },
+  labelCompact: { maxWidth: 108 },
   labelText: {
     color: '#fff9ee',
-    fontSize: 8.5,
-    lineHeight: 11,
+    fontSize: 10,
+    lineHeight: 13,
     fontWeight: '900',
     textAlign: 'center',
     textShadowColor: '#000',
     textShadowRadius: 3,
   },
+  labelTextCompact: { fontSize: 9, lineHeight: 11.5 },
   tagRow: { marginTop: 3, flexDirection: 'row', justifyContent: 'center', gap: 2, width: '100%' },
   tag: {
     color: '#9ff4e8',
@@ -306,10 +310,11 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     paddingHorizontal: 4,
     paddingVertical: 1,
-    maxWidth: 49,
-    fontSize: 6.5,
-    lineHeight: 8,
+    maxWidth: 55,
+    fontSize: 7.5,
+    lineHeight: 9,
   },
+  tagCompact: { maxWidth: 49, fontSize: 7, lineHeight: 8.5 },
   unfold: {
     marginTop: -22,
     marginHorizontal: 10,
