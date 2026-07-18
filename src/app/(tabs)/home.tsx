@@ -5,6 +5,7 @@ import { useWorldState } from '../../data/queries';
 import { useStore } from '../../state/store';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { tokens } from '../../ui/tokens';
+import { CerbanimoAccountCard } from '../../features/auth/CerbanimoAccountCard';
 
 function statusLabel(status?: string) {
   if (status === 'completed') return 'Harmonized';
@@ -44,12 +45,13 @@ export default function HomeScreen() {
         </ImageBackground>
 
         <View style={styles.content}>
+          <CerbanimoAccountCard />
           {world.isLoading && <ActivityIndicator color={tokens.colors.tone.resonance} />}
           {world.error && !data && (
             <View style={styles.notice} accessibilityRole="alert">
               <Text style={styles.noticeTitle}>The realm gate needs attunement</Text>
               <Text style={styles.noticeText}>{(world.error as Error).message}</Text>
-              <Text style={styles.noticeHint}>Add the project ID, API URL, and a scoped bearer token to your Expo environment.</Text>
+              <Text style={styles.noticeHint}>Connect your Cerbanimo account above. Local development may use a disposable scoped token.</Text>
             </View>
           )}
 

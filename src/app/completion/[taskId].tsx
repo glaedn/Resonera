@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AcceptanceSettlement, CommandActionPreview, EvidenceBundle, EvidenceDraft } from '../../contracts/cerbanimo';
 import { cerbanimoRepository } from '../../data/remote/CerbanimoRepository';
-import { useWorldState, worldQueryKey } from '../../data/queries';
+import { useWorldState } from '../../data/queries';
 import { safeStorage } from '../../data/storage/storage';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
 import { tokens } from '../../ui/tokens';
@@ -66,7 +66,11 @@ export default function TaskEncounterScreen() {
   const settlement = useQuery({
     queryKey: ['cerbanimo', 'settlement', taskId], queryFn: () => cerbanimoRepository.getSettlement(taskId), enabled: beat === 'resolution', refetchInterval: query => query.state.data?.status === 'completed' ? false : 2500, retry: false,
   });
-  useEffect(() => { if (settlement.data?.status === 'completed') queryClient.invalidateQueries({ queryKey: worldQueryKey }); }, [settlement.data?.status, queryClient]);
+  useEffect(() => {
+    if (settlement.data?.status === 'completed') {
+      queryClient.invalidateQueries({ queryKey: ['cerbanimo', 'world'] });
+    }
+  }, [settlement.data?.status, queryClient, task?.projectId]);
 
   const stage = useMemo(() => beat === 'prepare' ? 1 : beat === 'preview' ? 3 : settlement.data?.status === 'completed' ? 4 : 3, [beat, settlement.data?.status]);
 

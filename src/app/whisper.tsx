@@ -5,15 +5,18 @@ import { runtimeConfig } from '../config/runtime';
 import { useWorldState } from '../data/queries';
 import { useStore } from '../state/store';
 import { tokens } from '../ui/tokens';
+import { currentCerbanimoAccessToken } from '../auth/cerbanimoAuth';
+import { useCerbanimoAuth } from '../auth/CerbanimoAuthProvider';
 
 type Card = { id: string; kind: string; title: string; subtitle?: string; body?: string; actions?: Array<{ id: string; label: string; command?: string }> };
 type Message = { id: string; role: 'user' | 'assistant' | 'system'; content: string; createdAt: string; cards?: Card[] };
 type Scope = 'private' | 'split_party' | 'shared_party';
 
 export default function WhisperConsole() {
-  const router = useRouter(); const world = useWorldState();
+  const router = useRouter(); const world = useWorldState(); const auth = useCerbanimoAuth();
+  const activeProjectId = useStore(state => state.activeProjectId);
   const input = useStore(state => state.whisperDraft); const setInput = useStore(state => state.setWhisperDraft);
-  const [scope, setScope] = useState<Scope>('private'); const [busy, setBusy] = useState(false); const [session, setSession] = useState<Record<string, unknown>>({ currentQuestProjectId: runtimeConfig.projectId });
+  const [scope, setScope] = useState<Scope>('private'); const [busy, setBusy] = useState(false); const [session, setSession] = useState<Record<string, unknown>>({ currentQuestProjectId: activeProjectId });
   const [messages, setMessages] = useState<Message[]>([{ id:'welcome',role:'assistant',content:'I am listening. We can inspect the active task, prepare evidence, or read the settlement ledger. I will preview consequential actions before asking you to confirm.',createdAt:new Date().toISOString() }]);
   const scroll = useRef<ScrollView>(null);
   const cerbanimoOrigin = runtimeConfig.apiBaseUrl.replace(/\/api\/v1\/?$/, '');
@@ -21,7 +24,8 @@ export default function WhisperConsole() {
     const text = (command || input).trim(); if (!text || busy) return;
     const user: Message = { id:`u-${Date.now()}`,role:'user',content:text,createdAt:new Date().toISOString() }; const history=[...messages,user]; setMessages(history); setInput(''); setBusy(true);
     try {
-      const response = await fetch(`${runtimeConfig.kamiyaApiUrl}/api/chat/turn`, { method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ message:text,history,session,channel:'sdk',auth:{isLoggedIn:Boolean(runtimeConfig.apiToken),displayName:'Resonera Attuner',cerbanimoApiUrl:cerbanimoOrigin,cerbanimoToken:runtimeConfig.apiToken,permissions:['projects:read','tasks:read','tasks:submit','actions:write'],channel:'sdk',workspaceId:scope === 'shared_party' ? `project:${runtimeConfig.projectId}` : undefined} }) });
+      const accessToken = currentCerbanimoAccessToken();
+      const response = await fetch(`${runtimeConfig.kamiyaApiUrl}/api/chat/turn`, { method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ message:text,history,session:{...session,currentQuestProjectId:activeProjectId},channel:'sdk',auth:{isLoggedIn:Boolean(accessToken),displayName:auth.displayName || 'Resonera Attuner',cerbanimoApiUrl:cerbanimoOrigin,cerbanimoToken:accessToken,permissions:['projects:read','tasks:read','tasks:submit','actions:write'],channel:'sdk',workspaceId:scope === 'shared_party' ? `project:${activeProjectId}` : undefined} }) });
       const body = await response.json(); if (!response.ok) throw new Error(body.error || 'Kamiya could not answer.');
       setSession(body.session || session); setMessages(current => [...current, body.message]);
     } catch (error) { setMessages(current => [...current,{id:`e-${Date.now()}`,role:'system',content:(error as Error).message,createdAt:new Date().toISOString()}]); }

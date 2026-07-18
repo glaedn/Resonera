@@ -11,16 +11,17 @@ This plan is built alongside Packets 0–5 and runs as one integration after all
 
 ## Golden journey
 
-1. Load the project region in Resonera and assert real task IDs, dependencies, balance, and allowed actions.
-2. Open the active task; write a draft; restart; assert the draft survives.
-3. Toggle offline; assert cached reads and editing remain, but Present Evidence and every reward/currency action fail closed.
-4. Restore connectivity; create the bundle with shared-party encounter context; attach text and a URL artifact.
-5. Request the server action preview and confirm it once.
-6. Let validation pass; submit all peer blessings and the PM seal through Kamiya's structured review cards.
-7. Race three settlement workers and repeat the preview/confirm request.
-8. Assert exactly one settlement, completion record, contributor reward, each reviewer reward, skill XP event, task completion, and each domain-event key.
-9. Assert dependent tasks activate once and the same settlement appears in Kamiya and Resonera.
-10. Restart all clients; assert Cerbanimo remains authoritative and no local reward or unlock is replayed.
+1. Sign in through the Cerbanimo bridge, load `/me/atlas`, and assert the actor, active projects, member communities, and adjacent communities belong to that account.
+2. Load the project region in Resonera and assert real task IDs, dependencies, skill labels, balance, and allowed actions. Back out to the Community Center and regional atlas, then return to the project.
+3. Open the active task; write a draft; restart; assert the draft survives.
+4. Toggle offline; assert cached reads and editing remain, but Present Evidence and every reward/currency action fail closed.
+5. Restore connectivity; create the bundle with shared-party encounter context; attach text and a URL artifact.
+6. Request the server action preview and confirm it once.
+7. Let validation pass; submit all peer blessings and the PM seal through Kamiya's structured review cards.
+8. Race three settlement workers and repeat the preview/confirm request.
+9. Assert exactly one settlement, completion record, contributor reward, each reviewer reward, skill XP event, task completion, and each domain-event key.
+10. Assert dependent tasks activate once and the same settlement appears in Kamiya and Resonera.
+11. Restart all clients; assert Cerbanimo remains authoritative and no local reward or unlock is replayed.
 
 ## Failure journeys
 

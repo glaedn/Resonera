@@ -16,6 +16,7 @@ const allowInsecureStaticToken = allowsInsecureStaticToken(
 
 export const runtimeConfig = Object.freeze({
   apiBaseUrl: (process.env.EXPO_PUBLIC_CERBANIMO_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, ''),
+  cerbanimoWebUrl: (process.env.EXPO_PUBLIC_CERBANIMO_WEB_URL || 'http://localhost:3000').replace(/\/$/, ''),
   // EXPO_PUBLIC values are compiled into the client bundle. Production auth must
   // replace this test-only bridge with a user session kept in platform storage.
   apiToken: allowInsecureStaticToken ? publicApiToken : '',

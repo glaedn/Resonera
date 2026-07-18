@@ -1,7 +1,9 @@
+import { currentCerbanimoAccessToken } from '../../auth/cerbanimoAuth';
 import { runtimeConfig } from '../../config/runtime';
 import { checkCerbanimoContractIdentity } from '../../contracts/cerbanimo';
 import type {
   AcceptanceSettlement,
+  AtlasState,
   CommandActionPreview,
   EvidenceBundle,
   EvidenceDraft,
@@ -23,13 +25,14 @@ function isOfflineFailure(error: unknown): boolean {
 
 export class CerbanimoRepository {
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    if (!runtimeConfig.apiToken) throw new ApiProblem('Set EXPO_PUBLIC_CERBANIMO_API_TOKEN to enter a live realm.', 401, 'CLIENT_TOKEN_MISSING');
+    const accessToken = currentCerbanimoAccessToken();
+    if (!accessToken) throw new ApiProblem('Connect your Cerbanimo account to enter a live realm.', 401, 'CLIENT_TOKEN_MISSING');
     let response: Response;
     try {
       response = await fetch(`${runtimeConfig.apiBaseUrl}${path}`, {
         ...init,
         headers: {
-          Authorization: `Bearer ${runtimeConfig.apiToken}`,
+          Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
           ...init.headers,
@@ -68,6 +71,10 @@ export class CerbanimoRepository {
       }
       throw error;
     }
+  }
+
+  getAtlas(): Promise<AtlasState> {
+    return this.request<AtlasState>('/me/atlas');
   }
 
   createEvidenceBundle(taskId: string, draft: EvidenceDraft): Promise<{ bundle: EvidenceBundle } | EvidenceBundle> {

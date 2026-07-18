@@ -123,6 +123,48 @@ export interface WorldState {
   featureFlags: Record<string, boolean>;
 }
 
+export interface AtlasProject {
+  id: string | number;
+  name: string;
+  description: string;
+  status: string;
+  visibility: string;
+  communityId: string | number | null;
+  communityName: string | null;
+  taskCount: number;
+  completedTaskCount: number;
+}
+
+export interface AtlasCommunity {
+  id: string | number;
+  name: string;
+  description: string;
+  relationship: 'member' | 'adjacent';
+  location: {
+    city: string | null;
+    state: string | null;
+    country: string | null;
+    formattedAddress: string | null;
+  };
+  memberCount: number;
+  distanceKm: number | null;
+  adjacencyReason: 'membership' | 'nearby' | 'same_state' | 'same_country' | 'federation' | string;
+}
+
+export interface AtlasState {
+  actor: {
+    id: string | number;
+    username: string;
+    profilePicture: string | null;
+    location: AtlasCommunity['location'];
+  };
+  projects: AtlasProject[];
+  communities: {
+    active: AtlasCommunity[];
+    adjacent: AtlasCommunity[];
+  };
+}
+
 export interface EvidenceDraft {
   taskId: string;
   summary: string;

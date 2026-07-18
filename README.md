@@ -4,7 +4,7 @@
 
 Resonera is the player-facing experience for the Cerbanimo ecosystem. Real intentions become **Threads**, project dependencies become **luminous paths**, meaningful work becomes **attunement**, and completed outcomes visibly change the world.
 
-> Current audited status: a single-player, server-backed vertical slice is functional on web and a native API 34 emulator build. Party/encounter scopes are metadata, the atlas is a static atmosphere layer with live nodes, and multiplayer, venues, avatars, combat/quizzes, audio, photo upload, native offline replay, and production authentication are not implemented. See [docs/core-world-v1-audit.md](docs/core-world-v1-audit.md).
+> Current audited status: a server-backed vertical slice is functional on web and a native API 34 emulator build. Resonera web supports Cerbanimo account sign-in and a three-level Living Atlas; multiplayer channels, full venue screens, avatars, combat/quizzes, audio, photo upload, native offline replay, and native production authentication remain future work. See [docs/core-world-v1-audit.md](docs/core-world-v1-audit.md).
 
 Kamiya, the Lorekeeper, acts as the persistent Game Master and executive companion. She helps the player interpret goals, choose next steps, prepare for real-world work, reflect on results, and coordinate with other people without replacing deterministic controls.
 
@@ -265,11 +265,14 @@ Scripts are contractual. Keep this section synchronized with `package.json`.
 The mobile app may contain public configuration, but never secrets.
 
 ```dotenv
-EXPO_PUBLIC_API_BASE_URL=
-EXPO_PUBLIC_ENVIRONMENT=
-EXPO_PUBLIC_SENTRY_DSN=
-EXPO_PUBLIC_FEATURE_FLAGS_ENDPOINT=
+EXPO_PUBLIC_CERBANIMO_API_URL=http://localhost:4000/api/v1
+EXPO_PUBLIC_CERBANIMO_WEB_URL=http://localhost:3000
+EXPO_PUBLIC_CERBANIMO_PROJECT_ID=1
+EXPO_PUBLIC_KAMIYA_API_URL=http://localhost:4177
+EXPO_PUBLIC_WORLD_POLL_MS=4000
 ```
+
+On web, **Sign in** opens Cerbanimo's nonce-bound Auth0 bridge and keeps the user-scoped access token in browser session storage. `EXPO_PUBLIC_CERBANIMO_API_TOKEN` is an optional disposable development/E2E fallback only; never ship a privileged token in an Expo bundle.
 
 LLM provider keys, Cerbanimo service credentials, signing secrets, and privileged tokens must remain on the backend.
 

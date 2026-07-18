@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { tokens } from '../ui/tokens';
+import { CerbanimoAuthProvider } from '../auth/CerbanimoAuthProvider';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { networkMode: 'always' }, mutations: { networkMode: 'online' } },
@@ -13,6 +14,7 @@ const queryClient = new QueryClient({
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
+      <CerbanimoAuthProvider>
       <SafeAreaProvider>
         <StatusBar style="light" />
         <View style={styles.webContainer}>
@@ -57,6 +59,7 @@ export default function RootLayout() {
         </Stack>
         </View>
       </SafeAreaProvider>
+      </CerbanimoAuthProvider>
     </QueryClientProvider>
   );
 }
