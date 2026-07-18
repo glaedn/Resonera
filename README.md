@@ -4,6 +4,8 @@
 
 Resonera is the player-facing experience for the Cerbanimo ecosystem. Real intentions become **Threads**, project dependencies become **luminous paths**, meaningful work becomes **attunement**, and completed outcomes visibly change the world.
 
+> Current audited status: a single-player, server-backed vertical slice is functional on web/Expo. Party/encounter scopes are metadata, the atlas is a static atmosphere layer with live nodes, and multiplayer, venues, avatars, combat/quizzes, audio, photo upload, native offline replay, and production authentication are not implemented. See [docs/core-world-v1-audit.md](docs/core-world-v1-audit.md).
+
 Kamiya, the Lorekeeper, acts as the persistent Game Master and executive companion. She helps the player interpret goals, choose next steps, prepare for real-world work, reflect on results, and coordinate with other people without replacing deterministic controls.
 
 ## Product Direction
@@ -43,7 +45,7 @@ The initial release target is Android phones in portrait orientation. The archit
 
 Use latest stable, mutually compatible versions. Do not pin versions in architecture documents; the lockfile is the source of truth.
 
-## Key Experiences
+## Key Experiences (product direction)
 
 ### Home HUD
 
@@ -97,7 +99,7 @@ Growth should be explainable. The app must show what evidence caused a stat or s
 
 ### Thread Completion
 
-Real work is turned in through an NPC encounter. The player may provide:
+The intended completion encounter may eventually accept the following. The audited slice currently supports notes/reflection, criteria acknowledgement, text evidence, and URL snapshots only:
 
 - notes or a reflection
 - a source link
@@ -308,7 +310,7 @@ A feature is not done until it:
 
 ## Project Status
 
-Pre-production product and technical design. The first playable target is a single-player vertical slice in which one real Cerbanimo endeavor can be created, explored, completed, and reflected back into Resonera.
+Pre-production. The first server-backed single-player read/submit/settlement slice exists; creation, native Android release validation, production identity, multiplayer communication, richer evidence, and the broader game overlay remain future work.
 
 ## Official Technology References
 

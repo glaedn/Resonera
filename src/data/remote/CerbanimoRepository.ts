@@ -1,4 +1,5 @@
 import { runtimeConfig } from '../../config/runtime';
+import { checkCerbanimoContractIdentity } from '../../contracts/cerbanimo';
 import type {
   AcceptanceSettlement,
   CommandActionPreview,
@@ -36,6 +37,13 @@ export class CerbanimoRepository {
       });
     } catch (error) {
       throw new ApiProblem(isOfflineFailure(error) ? 'The realm is offline. Drafts remain available; submissions and rewards require the server.' : String(error), 0, 'OFFLINE');
+    }
+    const compatibility = checkCerbanimoContractIdentity(
+      response.headers.get('x-cerbanimo-contract-version'),
+      response.headers.get('x-cerbanimo-contract-digest'),
+    );
+    if (!compatibility.compatible) {
+      throw new ApiProblem(compatibility.reason || 'Cerbanimo contract is incompatible.', response.status, 'CONTRACT_INCOMPATIBLE');
     }
     const envelope = (await response.json()) as ApiEnvelope<T>;
     if (!response.ok || !envelope.ok) {

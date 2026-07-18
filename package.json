@@ -16,9 +16,10 @@
     "test": "vitest run",
     "guard:generated": "node scripts/check-generated-twins.mjs",
     "contract:sync": "node scripts/sync-cerbanimo-contract.mjs",
+    "contract:verify": "node scripts/verify-cerbanimo-contract.mjs",
     "smoke:web": "expo export --platform web --output-dir dist/web",
     "smoke:android": "expo export --platform android --output-dir dist/android",
-    "verify": "pnpm guard:generated && pnpm typecheck && pnpm lint && pnpm test && pnpm smoke:web && pnpm smoke:android"
+    "verify": "pnpm guard:generated && pnpm contract:verify && pnpm typecheck && pnpm lint && pnpm test && pnpm smoke:web && pnpm smoke:android"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.7",

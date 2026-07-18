@@ -1,8 +1,19 @@
 const environmentProjectId = process.env.EXPO_PUBLIC_CERBANIMO_PROJECT_ID || '';
+const publicApiToken = process.env.EXPO_PUBLIC_CERBANIMO_API_TOKEN || process.env.EXPO_PUBLIC_CERBANIMO_DEV_AUTH_TOKEN || '';
+export function allowsInsecureStaticToken(nodeEnv?: string, explicitTestOptIn?: string): boolean {
+  return nodeEnv !== 'production' || explicitTestOptIn === 'true';
+}
+const allowInsecureStaticToken = allowsInsecureStaticToken(
+  process.env.NODE_ENV,
+  process.env.EXPO_PUBLIC_ALLOW_INSECURE_TEST_TOKEN,
+);
 
 export const runtimeConfig = Object.freeze({
   apiBaseUrl: (process.env.EXPO_PUBLIC_CERBANIMO_API_URL || 'http://localhost:4000/api/v1').replace(/\/$/, ''),
-  apiToken: process.env.EXPO_PUBLIC_CERBANIMO_API_TOKEN || process.env.EXPO_PUBLIC_CERBANIMO_DEV_AUTH_TOKEN || '',
+  // EXPO_PUBLIC values are compiled into the client bundle. Production auth must
+  // replace this test-only bridge with a user session kept in platform storage.
+  apiToken: allowInsecureStaticToken ? publicApiToken : '',
+  insecureStaticTokenEnabled: Boolean(publicApiToken && allowInsecureStaticToken),
   get projectId() {
     const queryProjectId = typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('projectId') || ''
