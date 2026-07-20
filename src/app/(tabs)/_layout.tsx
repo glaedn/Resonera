@@ -1,9 +1,27 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { tokens } from '../../ui/tokens';
 import { Icon } from '../../ui/Icons';
 import { WhisperBar } from '../../features/whisper/WhisperBar';
+
+// Metro's static asset loader requires a literal CommonJS import.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const resoneraLogo = require('../../../assets/resonera-logo.png');
+
+function ResoneraHeaderTitle() {
+  return (
+    <View style={styles.brandLockup}>
+      <Image
+        accessibilityLabel="Resonera"
+        resizeMode="contain"
+        source={resoneraLogo}
+        style={styles.brandMark}
+      />
+      <Text style={styles.brandName}>Resonera</Text>
+    </View>
+  );
+}
 
 export default function TabsLayout() {
   return (
@@ -43,6 +61,7 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: 'Resonera',
+          headerTitle: () => <ResoneraHeaderTitle />,
           tabBarLabel: 'Home',
           tabBarIcon: ({ focused }: { color: string; focused: boolean }) => (
             <Icon
@@ -114,3 +133,21 @@ export default function TabsLayout() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  brandLockup: {
+    alignItems: 'center',
+    flexDirection: 'row',
+  },
+  brandMark: {
+    height: 34,
+    width: 34,
+  },
+  brandName: {
+    color: tokens.colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    marginLeft: 9,
+  },
+});
