@@ -45,6 +45,9 @@ export default function TaskEncounterScreen() {
   const world = useWorldState();
   const queryClient = useQueryClient();
   const task = world.data?.tasks.find((item) => String(item.id) === taskId);
+  const questProfile = world.data?.questProfile;
+  const validationGuidance = task?.automation?.validationRequirements || [];
+  const requiredInputs = task?.automation?.requiredHumanInputs?.filter((input) => input.required !== false) || [];
   const [draft, setDraft] = useState<EvidenceDraft>(() => blankDraft(taskId));
   const [beat, setBeat] = useState<Beat>('prepare');
   const [action, setAction] = useState<CommandActionPreview | null>(null);
@@ -54,6 +57,7 @@ export default function TaskEncounterScreen() {
   useEffect(() => {
     safeStorage.getDraft(taskId).then((saved) => saved && setDraft(saved));
   }, [taskId]);
+  const currentBeat: Beat = task?.status === 'completed' ? 'resolution' : beat;
   useEffect(() => {
     const handle = setTimeout(
       () => safeStorage.saveDraft({ ...draft, taskId, updatedAt: new Date().toISOString() }),
@@ -64,12 +68,12 @@ export default function TaskEncounterScreen() {
 
   const prepare = useMutation({
     mutationFn: async () => {
-      if (!draft.summary.trim() || !draft.reflection.trim() || !draft.sourceUrl.trim() || !draft.criteriaChecked)
-        throw new Error('Complete the summary, reflection, source link, and criteria oath first.');
+      if (!draft.summary.trim() || !draft.reflection.trim() || !draft.criteriaChecked)
+        throw new Error('Complete the summary, reflection, and criteria oath first.');
       const created = asBundle(await cerbanimoRepository.createEvidenceBundle(taskId, draft));
       const id = String(created.id);
       await cerbanimoRepository.addTextEvidence(taskId, id, draft);
-      await cerbanimoRepository.fetchUrlEvidence(taskId, id, draft);
+      if (draft.sourceUrl.trim()) await cerbanimoRepository.fetchUrlEvidence(taskId, id, draft);
       const preview = await cerbanimoRepository.previewEvidence(taskId, id);
       return { preview, id };
     },
@@ -95,14 +99,14 @@ export default function TaskEncounterScreen() {
   const review = useQuery({
     queryKey: ['cerbanimo', 'review', taskId],
     queryFn: () => cerbanimoRepository.getReview(taskId),
-    enabled: beat === 'resolution',
+    enabled: currentBeat === 'resolution',
     refetchInterval: 2500,
     retry: 1,
   });
   const settlement = useQuery({
     queryKey: ['cerbanimo', 'settlement', taskId],
     queryFn: () => cerbanimoRepository.getSettlement(taskId),
-    enabled: beat === 'resolution',
+    enabled: currentBeat === 'resolution',
     refetchInterval: (query) => (query.state.data?.status === 'completed' ? false : 2500),
     retry: false,
   });
@@ -113,8 +117,15 @@ export default function TaskEncounterScreen() {
   }, [settlement.data?.status, queryClient, task?.projectId]);
 
   const stage = useMemo(
-    () => (beat === 'prepare' ? 1 : beat === 'preview' ? 3 : settlement.data?.status === 'completed' ? 4 : 3),
-    [beat, settlement.data?.status]
+    () =>
+      currentBeat === 'prepare'
+        ? 1
+        : currentBeat === 'preview'
+          ? 3
+          : settlement.data?.status === 'completed'
+            ? 4
+            : 3,
+    [currentBeat, settlement.data?.status]
   );
 
   return (
@@ -148,9 +159,38 @@ export default function TaskEncounterScreen() {
           </View>
           <Text style={styles.taskTitle}>{task?.title || `Task ${taskId}`}</Text>
           <Text style={styles.objective}>{task?.objective || 'Loading the server-authored objective…'}</Text>
+          {!!questProfile && (
+            <View style={styles.lorePanel}>
+              <Text style={styles.loreKicker}>THE QUEST THREAD</Text>
+              <Text style={styles.loreTitle}>{questProfile.title || world.data?.region.title}</Text>
+              {!!questProfile.openingScene && <Text style={styles.loreOpening}>{questProfile.openingScene}</Text>}
+              {!!questProfile.premise && <Text style={styles.loreText}>{questProfile.premise}</Text>}
+              {!!questProfile.stakes && <Text style={styles.loreStakes}>What hangs in the balance: {questProfile.stakes}</Text>}
+              {!!validationGuidance.length && (
+                <View style={styles.guidanceList}>
+                  <Text style={styles.guidanceTitle}>Signs the council will seek</Text>
+                  {validationGuidance.map((requirement, index) => (
+                    <Text key={requirement.requirementId || String(index)} style={styles.guidanceItem}>
+                      ✦ {requirement.description || requirement.requirementId || 'Evidence that the objective is complete'}
+                    </Text>
+                  ))}
+                </View>
+              )}
+              {!!requiredInputs.length && (
+                <View style={styles.guidanceList}>
+                  <Text style={styles.guidanceTitle}>Context Kamiya still needs</Text>
+                  {requiredInputs.map((input, index) => (
+                    <Text key={input.key || String(index)} style={styles.guidanceItem}>
+                      ✦ {input.label || input.key}: {input.description || 'Supply this before assisted work begins.'}
+                    </Text>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
 
-          {beat === 'prepare' && world.isLoading && !task && <ActivityIndicator color="#9ff7ec" />}
-          {beat === 'prepare' && !world.isLoading && !task && (
+          {currentBeat === 'prepare' && world.isLoading && !task && <ActivityIndicator color="#9ff7ec" />}
+          {currentBeat === 'prepare' && !world.isLoading && !task && (
             <View style={styles.locked}>
               <Text style={styles.lockedKicker}>THREAD UNAVAILABLE</Text>
               <Text style={styles.lockedTitle}>This encounter cannot be found in the active realm.</Text>
@@ -159,7 +199,7 @@ export default function TaskEncounterScreen() {
               </Text>
             </View>
           )}
-          {beat === 'prepare' && task && !task.allowedActions.submitEvidence && (
+          {currentBeat === 'prepare' && task && !task.allowedActions.submitEvidence && (
             <View style={styles.locked}>
               <Text style={styles.lockedKicker}>READ-ONLY ENCOUNTER</Text>
               <Text style={styles.lockedTitle}>
@@ -176,7 +216,7 @@ export default function TaskEncounterScreen() {
             </View>
           )}
 
-          {beat === 'prepare' && task?.allowedActions.submitEvidence && (
+          {currentBeat === 'prepare' && task?.allowedActions.submitEvidence && (
             <>
               <Text style={styles.sectionTitle}>Choose the encounter circle</Text>
               <View style={styles.choices}>
@@ -240,7 +280,7 @@ export default function TaskEncounterScreen() {
                 autoCapitalize="none"
                 value={draft.sourceUrl}
                 onChangeText={(sourceUrl) => setDraft((value) => ({ ...value, sourceUrl }))}
-                placeholder="https://… pull request, document, or artifact"
+                placeholder="Optional: https://… pull request, document, or artifact"
                 placeholderTextColor="#70657a"
               />
               <Pressable
@@ -275,7 +315,7 @@ export default function TaskEncounterScreen() {
             </>
           )}
 
-          {beat === 'preview' && action && (
+          {currentBeat === 'preview' && action && (
             <View style={styles.preview}>
               <Text style={styles.previewKicker}>IRREVERSIBLE ACTION PREVIEW</Text>
               <Text style={styles.previewTitle}>{action.preview_payload?.title || 'Submit this evidence bundle'}</Text>
@@ -305,7 +345,7 @@ export default function TaskEncounterScreen() {
             </View>
           )}
 
-          {beat === 'resolution' && (
+          {currentBeat === 'resolution' && (
             <View style={styles.preview}>
               <Text style={styles.previewKicker}>LIVE RESOLUTION</Text>
               <Text style={styles.previewTitle}>
@@ -313,7 +353,12 @@ export default function TaskEncounterScreen() {
                   ? 'The thread is harmonized'
                   : 'The council is resolving your offering'}
               </Text>
-              <Text style={styles.previewText}>{message}</Text>
+              <Text style={styles.previewText}>
+                {message ||
+                  (task?.status === 'completed'
+                    ? 'Cerbanimo has already committed this encounter’s completion.'
+                    : 'The offering is awaiting the council’s decision.')}
+              </Text>
               {review.isFetching && <ActivityIndicator color="#9ff7ec" />}
               {(Object.entries(settlement.data?.effectSummary || {}) as Array<[string, number]>).map(
                 ([effect, count]) => (
@@ -334,9 +379,18 @@ export default function TaskEncounterScreen() {
                 Review: {review.data ? 'linked' : 'awaiting'} · Settlement:{' '}
                 {settlement.data?.status || 'not yet created'}
               </Text>
+              {settlement.data?.project?.completed && (
+                <View style={styles.epilogue}>
+                  <Text style={styles.epilogueKicker}>QUEST COMPLETE</Text>
+                  <Text style={styles.epilogueTitle}>The final thread joins the Chronicle</Text>
+                  <Text style={styles.epilogueText}>
+                    Cerbanimo confirms every required encounter is complete. This ending is shared with the party and preserved in the project chronicle.
+                  </Text>
+                </View>
+              )}
             </View>
           )}
-          {!!message && beat !== 'resolution' && (
+          {!!message && currentBeat !== 'resolution' && (
             <Text accessibilityRole="alert" style={styles.error}>
               {message}
             </Text>
@@ -379,6 +433,15 @@ const styles = StyleSheet.create({
   npcText: { color: '#a99daf', fontSize: 12, lineHeight: 17, marginTop: 4 },
   taskTitle: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: 5 },
   objective: { color: '#b2a5bb', lineHeight: 19 },
+  lorePanel: { padding: 16, borderRadius: 18, backgroundColor: '#151426', borderWidth: 1, borderColor: '#3f4e72' },
+  loreKicker: { color: '#9dbbff', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  loreTitle: { color: '#fff', fontSize: 18, fontWeight: '900', marginTop: 6 },
+  loreOpening: { color: '#e7dcf4', fontStyle: 'italic', lineHeight: 19, marginTop: 8 },
+  loreText: { color: '#aaa8bd', lineHeight: 18, marginTop: 8 },
+  loreStakes: { color: '#e6c97e', fontSize: 11, lineHeight: 16, marginTop: 9 },
+  guidanceList: { gap: 6, marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#333850' },
+  guidanceTitle: { color: '#b8cdfd', fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.7 },
+  guidanceItem: { color: '#c7bdd0', fontSize: 11, lineHeight: 17 },
   sectionTitle: { color: '#e9ddf5', fontWeight: '800', marginTop: 8 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   choice: {
@@ -441,5 +504,9 @@ const styles = StyleSheet.create({
   effect: { color: '#d7c9e1', marginTop: 6 },
   reward: { color: '#f0d184', fontWeight: '800', marginTop: 7 },
   bundle: { color: '#74687d', fontSize: 9, marginTop: 13 },
+  epilogue: { marginTop: 16, padding: 15, borderRadius: 15, backgroundColor: '#18332f', borderWidth: 1, borderColor: '#77d8ca' },
+  epilogueKicker: { color: '#8ef2df', fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  epilogueTitle: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 5 },
+  epilogueText: { color: '#b6d8d1', fontSize: 11, lineHeight: 17, marginTop: 6 },
   error: { color: '#f1a1aa', padding: 11, backgroundColor: '#321d29', borderRadius: 11 },
 });

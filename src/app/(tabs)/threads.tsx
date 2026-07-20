@@ -63,9 +63,9 @@ export default function ThreadsScreen() {
                   </Text>
                   <Text style={styles.metaText}>{task.skill?.name || 'General craft'}</Text>
                   <Text style={styles.reward}>
-                    {task.rewardPreview?.tokenAmount == null
+                    {(task.rewardPreview?.amount ?? task.rewardPreview?.tokenAmount) == null
                       ? 'Reward unset'
-                      : `${task.rewardPreview.tokenAmount} coin`}
+                      : `${task.rewardPreview?.amount ?? task.rewardPreview?.tokenAmount} coin`}
                   </Text>
                 </View>
               </View>

@@ -1,8 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { runtimeConfig } from '../config/runtime';
-import { useWorldState } from '../data/queries';
+import { partyMessagesQueryKey, usePartyMessages, useWorldState } from '../data/queries';
+import { cerbanimoRepository } from '../data/remote/CerbanimoRepository';
 import { useStore } from '../state/store';
 import { tokens } from '../ui/tokens';
 import { currentCerbanimoAccessToken } from '../auth/cerbanimoAuth';
@@ -22,11 +24,13 @@ type Message = {
   content: string;
   createdAt: string;
   cards?: Card[];
+  senderName?: string;
 };
 type Scope = 'private' | 'split_party' | 'shared_party';
 
 export default function WhisperConsole() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const world = useWorldState();
   const auth = useCerbanimoAuth();
   const activeProjectId = useStore((state) => state.activeProjectId);
@@ -34,6 +38,7 @@ export default function WhisperConsole() {
   const setInput = useStore((state) => state.setWhisperDraft);
   const [scope, setScope] = useState<Scope>('private');
   const [busy, setBusy] = useState(false);
+  const [sharedError, setSharedError] = useState('');
   const [session, setSession] = useState<Record<string, unknown>>({ currentQuestProjectId: activeProjectId });
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -44,18 +49,48 @@ export default function WhisperConsole() {
       createdAt: new Date().toISOString(),
     },
   ]);
+  const partyChannel = usePartyMessages(activeProjectId, scope === 'shared_party');
+  const sharedMessages = useMemo<Message[]>(
+    () =>
+      (partyChannel.data?.messages || []).map((message) => ({
+        id: String(message.uuid || message.id),
+        role: message.authorKind === 'kamiya' ? 'assistant' : 'user',
+        content: message.content,
+        createdAt: message.createdAt,
+        senderName: message.authorKind === 'kamiya' ? 'KAMIYA · SHARED GUIDE' : message.actorName,
+      })),
+    [partyChannel.data?.messages],
+  );
+  const visibleMessages = scope === 'shared_party' ? sharedMessages : messages;
   const scroll = useRef<ScrollView>(null);
   const cerbanimoOrigin = runtimeConfig.apiBaseUrl.replace(/\/api\/v1\/?$/, '');
   async function send(command?: string) {
     const text = (command || input).trim();
     if (!text || busy) return;
-    const user: Message = { id: `u-${Date.now()}`, role: 'user', content: text, createdAt: new Date().toISOString() };
-    const history = [...messages, user];
-    setMessages(history);
+    const turnId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const user: Message = {
+      id: `user-${turnId}`,
+      role: 'user',
+      content: text,
+      createdAt: new Date().toISOString(),
+      senderName: auth.displayName || 'PARTY MEMBER',
+    };
+    const history = scope === 'shared_party' ? [...sharedMessages, user] : [...messages, user];
+    if (scope !== 'shared_party') setMessages(history);
     setInput('');
     setBusy(true);
+    setSharedError('');
     try {
       const accessToken = currentCerbanimoAccessToken();
+      if (scope === 'shared_party') {
+        if (!activeProjectId) throw new Error('Choose an active project before speaking to the party.');
+        await cerbanimoRepository.postPartyMessage(activeProjectId, {
+          content: text,
+          authorKind: 'player',
+          clientMessageId: `player-${turnId}`,
+        });
+        await queryClient.invalidateQueries({ queryKey: partyMessagesQueryKey(activeProjectId, auth.user?.sub || auth.tokenSource) });
+      }
       const response = await fetch(`${runtimeConfig.kamiyaApiUrl}/api/chat/turn`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -78,17 +113,31 @@ export default function WhisperConsole() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || 'Kamiya could not answer.');
       setSession(body.session || session);
-      setMessages((current) => [...current, body.message]);
+      if (scope === 'shared_party') {
+        await cerbanimoRepository.postPartyMessage(activeProjectId, {
+          content: body.message.content,
+          authorKind: 'kamiya',
+          clientMessageId: `kamiya-${turnId}`,
+        });
+        await partyChannel.refetch();
+      } else {
+        setMessages((current) => [...current, body.message]);
+      }
     } catch (error) {
-      setMessages((current) => [
-        ...current,
-        {
-          id: `e-${Date.now()}`,
-          role: 'system',
-          content: (error as Error).message,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+      if (scope === 'shared_party') {
+        setSharedError((error as Error).message);
+        await partyChannel.refetch();
+      } else {
+        setMessages((current) => [
+          ...current,
+          {
+            id: `e-${Date.now()}`,
+            role: 'system',
+            content: (error as Error).message,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+      }
     } finally {
       setBusy(false);
       setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 40);
@@ -124,15 +173,28 @@ export default function WhisperConsole() {
           ? 'Only you and Kamiya; the saved Cerbanimo chat belongs to your account.'
           : scope === 'split_party'
             ? 'Encounter context is labeled for a smaller expedition; participant invitations are a flagged next slice.'
-            : 'World events are shared now. Live multi-user NPC chat awaits the group-channel contract and is not falsely simulated.'}
+            : 'The whole party sees this durable channel. Your message and Kamiya’s guided reply are shared from Cerbanimo.'}
       </Text>
       <ScrollView ref={scroll} style={s.stream} contentContainerStyle={s.streamContent}>
-        {messages.map((msg) => (
+        {scope === 'shared_party' && partyChannel.isLoading && <ActivityIndicator color="#8ef2df" />}
+        {scope === 'shared_party' && partyChannel.error && (
+          <Text accessibilityRole="alert" style={s.channelError}>{partyChannel.error.message}</Text>
+        )}
+        {scope === 'shared_party' && !!sharedError && (
+          <Text accessibilityRole="alert" style={s.channelError}>{sharedError}</Text>
+        )}
+        {scope === 'shared_party' && !partyChannel.isLoading && !partyChannel.error && visibleMessages.length === 0 && (
+          <View style={[s.bubble, s.kamiya]}>
+            <Text style={s.role}>KAMIYA · SHARED GUIDE</Text>
+            <Text style={s.message}>The party channel is quiet. Speak, and every companion in this quest will receive the thread.</Text>
+          </View>
+        )}
+        {visibleMessages.map((msg) => (
           <View
             key={msg.id}
             style={[s.bubble, msg.role === 'user' ? s.user : msg.role === 'system' ? s.system : s.kamiya]}
           >
-            <Text style={s.role}>{msg.role === 'assistant' ? 'KAMIYA' : msg.role.toUpperCase()}</Text>
+            <Text style={s.role}>{msg.senderName || (msg.role === 'assistant' ? 'KAMIYA' : msg.role.toUpperCase())}</Text>
             <Text style={s.message}>{msg.content}</Text>
             {msg.cards?.map((card) => (
               <View key={card.id} style={s.card}>
@@ -196,6 +258,7 @@ const s = StyleSheet.create({
   scopeOn: { backgroundColor: '#31504b', borderWidth: 1, borderColor: '#8ef2df' },
   scopeText: { color: '#d6c8de', fontSize: 10, textTransform: 'capitalize' },
   scopeNote: { color: '#756b7b', fontSize: 9, lineHeight: 13, paddingHorizontal: 16, paddingTop: 7 },
+  channelError: { color: '#f1a1aa', padding: 11, backgroundColor: '#321d29', borderRadius: 11 },
   stream: { flex: 1 },
   streamContent: { padding: 14, gap: 10 },
   bubble: { padding: 13, borderRadius: 15, maxWidth: '92%' },

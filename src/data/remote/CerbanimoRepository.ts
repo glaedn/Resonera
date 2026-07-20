@@ -7,6 +7,10 @@ import type {
   CommandActionPreview,
   EvidenceBundle,
   EvidenceDraft,
+  PartyMessage,
+  PartyMessageChannel,
+  ProjectInvitePreview,
+  ProjectInviteRedemption,
   WorldState,
 } from '../../contracts/cerbanimo';
 import { safeStorage } from '../storage/storage';
@@ -75,6 +79,31 @@ export class CerbanimoRepository {
 
   getAtlas(): Promise<AtlasState> {
     return this.request<AtlasState>('/me/atlas');
+  }
+
+  getPartyMessages(projectId: string | number): Promise<PartyMessageChannel> {
+    return this.request(`/projects/${encodeURIComponent(String(projectId))}/messages?limit=200`);
+  }
+
+  postPartyMessage(
+    projectId: string | number,
+    input: { content: string; authorKind: PartyMessage['authorKind']; clientMessageId: string },
+  ): Promise<{ message: PartyMessage }> {
+    return this.request(`/projects/${encodeURIComponent(String(projectId))}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ ...input, sourceClient: 'resonera' }),
+    });
+  }
+
+  previewProjectInvite(token: string): Promise<ProjectInvitePreview> {
+    return this.request(`/project-invites/${encodeURIComponent(token)}/preview`);
+  }
+
+  redeemProjectInvite(token: string): Promise<ProjectInviteRedemption> {
+    return this.request(`/project-invites/${encodeURIComponent(token)}/redeem`, {
+      method: 'POST',
+      body: '{}',
+    });
   }
 
   createEvidenceBundle(taskId: string, draft: EvidenceDraft): Promise<{ bundle: EvidenceBundle } | EvidenceBundle> {

@@ -55,7 +55,15 @@ export interface AcceptanceSettlement {
   settlementId: string;
   status: 'queued' | 'processing' | 'completed' | 'blocked' | 'failed' | 'cancelled';
   task?: { id: string | number; title?: string; status?: string };
-  project?: { id: string | number; title?: string; status?: string };
+  project?: {
+    id: string | number;
+    title?: string;
+    name?: string;
+    status?: string;
+    completed?: boolean;
+    completedAt?: string | null;
+    remainingRequiredTasks?: number;
+  };
   rewards?: {
     contributor?: Array<{ amount: number; tokenType: string; postedAt?: string | null }>;
     peerReviewers?: Array<{ amount: number; tokenType: string; postedAt?: string | null }>;
@@ -76,8 +84,14 @@ export interface CanonicalTask {
   objective?: string;
   status: TaskStatus | string;
   dependencies: Array<string | number>;
-  rewardPreview?: { tokenAmount?: number; tokenType?: string; xp?: number } | null;
+  rewardPreview?: { amount?: number; tokenAmount?: number; tokenType?: string; xp?: number } | null;
   skill?: { id?: string | number; name?: string } | null;
+  automation?: {
+    classification?: 'human_driven' | 'assisted_automation' | 'fully_automatable' | string;
+    rationale?: string;
+    requiredHumanInputs?: Array<{ key?: string; label?: string; description?: string; required?: boolean }>;
+    validationRequirements?: Array<{ requirementId?: string; description?: string; proofTypes?: string[]; checks?: string[] }>;
+  } | null;
   settlement?: AcceptanceSettlement | null;
   allowedActions: {
     view?: boolean;
@@ -86,6 +100,47 @@ export interface CanonicalTask {
     settle?: boolean;
     retrySettlement?: boolean;
   };
+}
+
+export interface QuestProfile {
+  title?: string;
+  premise?: string;
+  desiredOutcome?: string | null;
+  stakes?: string | null;
+  openingScene?: string | null;
+  keyThemes?: string[];
+}
+
+export interface PartyMessage {
+  id: string | number;
+  uuid?: string;
+  projectId: string | number;
+  actorUserId?: string | number | null;
+  actorName: string;
+  authorKind: 'player' | 'kamiya';
+  content: string;
+  clientMessageId?: string | null;
+  createdAt: string;
+}
+
+export interface PartyMessageChannel {
+  project?: { id: string | number; name?: string } | null;
+  messages: PartyMessage[];
+  nextCursor: number;
+  allowedActions: { send: boolean };
+}
+
+export interface ProjectInvitePreview {
+  invite: { id: string | number; projectId?: string | number; status: string; expiresAt?: string | null };
+  project?: { id: string | number; name?: string; description?: string; visibility?: string };
+  allowedActions?: { redeem?: boolean };
+  status: string;
+  unavailableReason?: string | null;
+}
+
+export interface ProjectInviteRedemption {
+  projectId: string | number;
+  calling?: { callingTitle?: string | null; roleArchetype?: string; status?: string };
 }
 
 export interface DomainEventEnvelope {
@@ -101,7 +156,7 @@ export interface WorldState {
   contractVersion: string;
   region: { id: string; projectId: number; title: string; realmType: string; status: string; communityId?: number | null };
   project?: Record<string, unknown>;
-  questProfile?: Record<string, unknown>;
+  questProfile?: QuestProfile;
   party?: unknown;
   tasks: CanonicalTask[];
   activeTaskId: string | number | null;

@@ -23,6 +23,21 @@ This plan is built alongside Packets 0–5 and runs as one integration after all
 10. Assert dependent tasks activate once and the same settlement appears in Kamiya and Resonera.
 11. Restart all clients; assert Cerbanimo remains authoritative and no local reward or unlock is replayed.
 
+## Two-player party quest smoke test
+
+Run `npm run test:e2e:party-quest` from Kamiya. The test starts an isolated PostgreSQL database plus real Cerbanimo, Kamiya, and Resonera servers, then drives all three web clients in browser contexts.
+
+1. The owner asks Kamiya to plan collaboratively. Kamiya asks what the party wants to accomplish and does not turn the request itself into a project title.
+2. The owner supplies the quest idea, reviews Cerbanimo's durable action preview, confirms it, and waits for the one-task E2E quest to become live.
+3. Kamiya creates a one-use invite whose public URL opens Resonera.
+4. A second isolated Cerbanimo account previews and accepts the invitation in Resonera.
+5. Both accounts open the shared-party Whisper channel. Each sends a message, and both durable user messages plus Kamiya's non-authoritative guide response become visible to the other account.
+6. The owner opens the task encounter and sees the quest premise, stakes, required human inputs, and validation signs before submitting text evidence.
+7. The test-only review fixture advances the already-validated evidence through the required peer and project-manager decisions. It does not bypass evidence creation, validation, authorization, settlement, rewards, or project completion.
+8. Kamiya previews and confirms settlement. The project reaches `completed`, the second account sees the task as Harmonized, and reopening it displays the shared `QUEST COMPLETE` epilogue.
+
+For a manual signed-in pass, start at Resonera's Account card. The Cerbanimo bridge must recover `consent_required` by showing one explicit Auth0 permission request, then return the bearer session to Resonera without repeating the prompt.
+
 ## Failure journeys
 
 - Missing task reward policy blocks settlement without partial effects.

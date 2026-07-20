@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { tokens } from '../ui/tokens';
 import { CerbanimoAuthProvider } from '../auth/CerbanimoAuthProvider';
+import { AetherRailStyle } from '../ui/AetherRailStyle';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { networkMode: 'always' }, mutations: { networkMode: 'online' } },
@@ -14,6 +15,7 @@ const queryClient = new QueryClient({
 export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
+      <AetherRailStyle />
       <CerbanimoAuthProvider>
       <SafeAreaProvider>
         <StatusBar style="light" />
