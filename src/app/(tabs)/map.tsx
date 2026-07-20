@@ -1,266 +1,389 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-import Svg, { Path, Circle, G, Line, Rect } from 'react-native-svg';
+import React, { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useCerbanimoAuth } from '../../auth/CerbanimoAuthProvider';
+import type { AtlasProject } from '../../contracts/cerbanimo';
+import { useAtlasState, useWorldState } from '../../data/queries';
+import { AtlasScene, COMMUNITY_CENTER_POINTS } from '../../features/atlas/AtlasScene';
+import {
+  COMMUNITY_VENUES,
+  chunkNodes,
+  communityToAtlasNode,
+  projectToAtlasNode,
+  taskToAtlasNode,
+  type AtlasSceneNode,
+} from '../../features/atlas/atlasModel';
 import { useStore } from '../../state/store';
-import { tokens } from '../../ui/tokens';
 import { ScreenScaffold } from '../../ui/ScreenScaffold';
-import { Icon } from '../../ui/Icons';
+import { tokens } from '../../ui/tokens';
+
+type AtlasLevel = 'project' | 'community' | 'region';
+
+function projectFallback(name: string, id: string, taskCount: number, completedTaskCount: number): AtlasProject {
+  return {
+    id,
+    name,
+    description: 'The currently attuned Cerbanimo project.',
+    status: 'active',
+    visibility: 'private',
+    communityId: null,
+    communityName: null,
+    taskCount,
+    completedTaskCount,
+  };
+}
+
+function independentCommunityNode(projectCount: number): AtlasSceneNode {
+  return {
+    id: 'community:independent',
+    loreLabel: 'The Unfederated Reach',
+    plainLabel: 'Independent expeditions',
+    description: 'Active projects that are not yet anchored to a Cerbanimo community.',
+    skillTags: [`${projectCount} expeditions`, 'Independent'],
+    status: 'active',
+    kind: 'community',
+    sourceId: 'independent',
+    actionLabel: 'Enter community atlas',
+  };
+}
+
+function AtlasHeader({
+  level,
+  title,
+  plain,
+  onBack,
+  onLevel,
+  onToggle,
+}: {
+  level: AtlasLevel;
+  title: string;
+  plain: boolean;
+  onBack: () => void;
+  onLevel: (level: AtlasLevel) => void;
+  onToggle: () => void;
+}) {
+  const auth = useCerbanimoAuth();
+  const levelLabel =
+    level === 'project' ? 'PROJECT DUNGEON' : level === 'community' ? 'COMMUNITY CENTER' : 'REGIONAL ATLAS';
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerTop}>
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.kicker}>{levelLabel}</Text>
+          <Text style={styles.title}>{title}</Text>
+        </View>
+        <Pressable accessibilityRole="button" onPress={onToggle} style={styles.sightToggle}>
+          <Text style={styles.sightText}>{plain ? 'Mystic sight' : 'Technical sight'}</Text>
+        </Pressable>
+      </View>
+      <View style={styles.accountRow}>
+        <View style={[styles.accountDot, auth.isAuthenticated && styles.accountDotLive]} />
+        <Text numberOfLines={1} style={styles.accountText}>
+          {auth.isAuthenticated
+            ? `Attuned as ${auth.displayName || 'Cerbanimo Attuner'}`
+            : auth.tokenSource === 'development'
+              ? 'Local test realm · sign in for your atlas'
+              : 'Cerbanimo account not connected'}
+        </Text>
+        {!auth.isAuthenticated ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={auth.isLoggingIn}
+            onPress={() => void auth.login()}
+            style={styles.signIn}
+          >
+            {auth.isLoggingIn ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.signInText}>Sign in</Text>
+            )}
+          </Pressable>
+        ) : null}
+      </View>
+      {auth.error ? (
+        <Text accessibilityRole="alert" style={styles.authError}>
+          {auth.error}
+        </Text>
+      ) : null}
+      <View style={styles.breadcrumbRow}>
+        {level !== 'region' ? (
+          <Pressable accessibilityRole="button" onPress={onBack} style={styles.backButton}>
+            <Text style={styles.backText}>‹ {level === 'project' ? 'Community' : 'Region'}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.backSpacer} />
+        )}
+        <View style={styles.breadcrumbs}>
+          {(['region', 'community', 'project'] as const).map((item) => (
+            <Pressable
+              key={item}
+              accessibilityRole="button"
+              onPress={() => onLevel(item)}
+              style={[styles.crumb, level === item && styles.crumbOn]}
+            >
+              <Text style={[styles.crumbText, level === item && styles.crumbTextOn]}>{item}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function MapScreen() {
-  const { mapNodes, activeThread, showPlainGraph, togglePlainGraph } = useStore();
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>('node_2');
+  const router = useRouter();
+  const world = useWorldState();
+  const atlas = useAtlasState();
+  const plain = useStore((state) => state.showPlainGraph);
+  const togglePlain = useStore((state) => state.togglePlainGraph);
+  const activeProjectId = useStore((state) => state.activeProjectId);
+  const selectProject = useStore((state) => state.selectProject);
+  const selectedTaskId = useStore((state) => state.selectedTaskId);
+  const selectTask = useStore((state) => state.selectTask);
+  const [level, setLevel] = useState<AtlasLevel>('project');
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
+  const [selectedCommunityId, setSelectedCommunityId] = useState<string | null>(null);
 
-  const selectedNode = mapNodes.find((n) => n.id === selectedNodeId) || mapNodes[0];
+  const projects = atlas.data?.projects || [];
+  const liveProject = projects.find((project) => String(project.id) === String(activeProjectId));
+  const currentProject =
+    liveProject ||
+    projectFallback(
+      world.data?.region.title || `Project ${activeProjectId || 'unbound'}`,
+      activeProjectId,
+      world.data?.tasks.length || 0,
+      world.data?.tasks.filter((task) => task.status === 'completed').length || 0
+    );
+  const currentCommunityKey = liveProject?.communityId == null ? 'independent' : String(liveProject.communityId);
+  const communityKey = selectedCommunityId || currentCommunityKey;
+  const selectedCommunity = [
+    ...(atlas.data?.communities.active || []),
+    ...(atlas.data?.communities.adjacent || []),
+  ].find((community) => String(community.id) === communityKey);
 
-  // Calculate region progress
-  const completedCount = mapNodes.filter((n) => n.status === 'completed').length;
-  const progressPercent = Math.round((completedCount / mapNodes.length) * 100);
+  const communityProjects = projects.filter((project) =>
+    communityKey === 'independent' ? project.communityId == null : String(project.communityId) === communityKey
+  );
+  if (
+    !communityProjects.some((project) => String(project.id) === String(currentProject.id)) &&
+    communityKey === currentCommunityKey
+  ) {
+    communityProjects.unshift(currentProject);
+  }
+
+  const taskNodes = useMemo(() => (world.data?.tasks || []).map(taskToAtlasNode), [world.data?.tasks]);
+  const taskChunks = chunkNodes(taskNodes);
+  const taskByNodeId = new Map((world.data?.tasks || []).map((task) => [`task:${task.id}`, task]));
+  const selectedTaskNodeId = selectedTaskId == null ? null : `task:${selectedTaskId}`;
+
+  const activeCommunities = atlas.data?.communities.active || [];
+  const adjacentCommunities = atlas.data?.communities.adjacent || [];
+  const regionNodes = [...activeCommunities, ...adjacentCommunities].map(communityToAtlasNode);
+  const independentProjects = projects.filter((project) => project.communityId == null);
+  if (independentProjects.length > 0) regionNodes.push(independentCommunityNode(independentProjects.length));
+  const regionChunks = chunkNodes(regionNodes);
+
+  const venueNodes = COMMUNITY_VENUES.map((node) =>
+    node.id === 'venue:dungeons'
+      ? {
+          ...node,
+          status: communityProjects.length > 0 ? ('active' as const) : ('planned' as const),
+          skillTags: [`${communityProjects.length} active projects`],
+        }
+      : node
+  );
+  const dungeonOpen = focusedNodeId === 'venue:dungeons';
+
+  function enterProject(projectId: string | number) {
+    selectProject(projectId);
+    setLevel('project');
+    setFocusedNodeId(null);
+    selectTask(null);
+  }
+
+  function enterCommunity(node: AtlasSceneNode) {
+    if (node.sourceId == null) return;
+    setSelectedCommunityId(String(node.sourceId));
+    setLevel('community');
+    setFocusedNodeId(null);
+  }
+
+  function navigateLevel(next: AtlasLevel) {
+    if (next === 'community' && !selectedCommunityId) setSelectedCommunityId(currentCommunityKey);
+    setLevel(next);
+    setFocusedNodeId(null);
+  }
+
+  const headerTitle =
+    level === 'project'
+      ? world.data?.region.title || currentProject.name
+      : level === 'community'
+        ? selectedCommunity?.name || liveProject?.communityName || 'Independent Expedition Commons'
+        : atlas.data?.actor.location.state ||
+          atlas.data?.actor.location.country ||
+          'Your active and neighboring realms';
 
   return (
     <View style={styles.root}>
-      <ScreenScaffold scrollable={true}>
-        <View style={styles.content}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.regionTitle}>Realm: Whispering Woods</Text>
-              <Text style={styles.regionDesc}>The primary workstream region of Cami's alignment journey.</Text>
-            </View>
-            <Pressable style={styles.toggleBtn} onPress={togglePlainGraph}>
-              <Icon
-                name={showPlainGraph ? 'world.companion' : 'world.archive'}
-                size="sm"
-                tone="resonance"
-              />
-              <Text style={styles.toggleText}>
-                {showPlainGraph ? 'Resonera View' : 'Technical Graph'}
-              </Text>
-            </Pressable>
+      <ScreenScaffold>
+        <AtlasHeader
+          level={level}
+          title={headerTitle}
+          plain={plain}
+          onBack={() => navigateLevel(level === 'project' ? 'community' : 'region')}
+          onLevel={navigateLevel}
+          onToggle={togglePlain}
+        />
+
+        {atlas.isLoading ? <ActivityIndicator style={styles.loader} color="#8ef2df" /> : null}
+        {atlas.error ? (
+          <View style={styles.notice} accessibilityRole="alert">
+            <Text style={styles.noticeTitle}>Personal atlas unavailable</Text>
+            <Text style={styles.noticeText}>{atlas.error.message}</Text>
+            <Text style={styles.noticeHint}>
+              The currently selected project can remain visible from its local realm link, but community and regional
+              values require Cerbanimo account attunement.
+            </Text>
           </View>
+        ) : null}
 
-          {/* Region Progress */}
-          <View style={styles.progressBox}>
-            <View style={styles.progressHeader}>
-              <Text style={styles.progressLabel}>Region Harmonization Progress</Text>
-              <Text style={styles.progressVal}>{progressPercent}%</Text>
+        {level === 'project' ? (
+          <View>
+            <View style={styles.introRow}>
+              <View>
+                <Text style={styles.sectionKicker}>DUNGEON CHAIN</Text>
+                <Text style={styles.sectionTitle}>A luminous path through real work</Text>
+              </View>
+              <Text style={styles.count}>{taskNodes.length} waypoints</Text>
             </View>
-            <View style={styles.progressBarTrack}>
-              <View style={[styles.progressBarFill, { width: `${progressPercent}%` }]} />
-            </View>
+            {world.isLoading ? <ActivityIndicator style={styles.loader} color="#c79cff" /> : null}
+            {world.error && !world.data ? (
+              <View style={styles.notice}>
+                <Text style={styles.noticeTitle}>This dungeon is veiled</Text>
+                <Text style={styles.noticeText}>{world.error.message}</Text>
+              </View>
+            ) : null}
+            {taskChunks.map((nodes, chunkIndex) => {
+              const nodeIds = new Set(nodes.map((node) => node.id));
+              const connections = nodes.flatMap((node) => {
+                const task = taskByNodeId.get(node.id);
+                return (
+                  task?.dependencies
+                    .map((dependency) => [`task:${dependency}`, node.id] as [string, string])
+                    .filter(([from]) => nodeIds.has(from)) || []
+                );
+              });
+              return (
+                <AtlasScene
+                  key={`task-chunk:${chunkIndex}`}
+                  nodes={nodes}
+                  selectedId={selectedTaskNodeId}
+                  plain={plain}
+                  connections={connections}
+                  tileLabel={`DUNGEON SPAN ${chunkIndex + 1} / ${taskChunks.length}`}
+                  onSelect={(node) => selectTask(node.sourceId || null)}
+                  onOpen={(node) => node.sourceId != null && router.push(`/completion/${node.sourceId}`)}
+                />
+              );
+            })}
+            {taskNodes.length === 0 && !world.isLoading ? (
+              <Text style={styles.empty}>No task waypoints have been revealed for this project.</Text>
+            ) : null}
           </View>
+        ) : null}
 
-          {/* Map Area */}
-          <View style={styles.mapContainer}>
-            <Text style={styles.canvasHelp}>Pannable World Canvas (SVG Grid)</Text>
-            <View style={styles.svgWrapper}>
-              <Svg width="100%" height="220" viewBox="0 0 100 100" style={styles.svg}>
-                {/* Connectors / Paths */}
-                {!showPlainGraph ? (
-                  <>
-                    {/* Living paths (curly filaments) */}
-                    <Path
-                      d="M20 70 Q 32 50, 45 50"
-                      stroke={mapNodes[1]?.status === 'completed' ? tokens.colors.tone.success : tokens.colors.tone.resonance}
-                      strokeWidth="1.5"
-                      fill="none"
-                      strokeDasharray={mapNodes[1]?.status === 'locked' ? '2 2' : undefined}
-                    />
-                    <Path
-                      d="M45 50 Q 60 40, 75 35"
-                      stroke={tokens.colors.tone.danger} // locked red path
-                      strokeWidth="1.5"
-                      fill="none"
-                      strokeDasharray="2 2"
-                    />
-                    <Path
-                      d="M20 70 Q 25 50, 30 30"
-                      stroke={tokens.colors.tone.essence}
-                      strokeWidth="1"
-                      fill="none"
-                    />
-                  </>
-                ) : (
-                  <>
-                    {/* Plain/Technical flowchart connections (straight arrows) */}
-                    <Line
-                      x1="20"
-                      y1="70"
-                      x2="45"
-                      y2="50"
-                      stroke={tokens.colors.text.secondary}
-                      strokeWidth="1"
-                    />
-                    <Line
-                      x1="45"
-                      y1="50"
-                      x2="75"
-                      y2="35"
-                      stroke={tokens.colors.text.tertiary}
-                      strokeWidth="1"
-                      strokeDasharray="2 2"
-                    />
-                    <Line
-                      x1="20"
-                      y1="70"
-                      x2="30"
-                      y2="30"
-                      stroke={tokens.colors.text.secondary}
-                      strokeWidth="0.8"
-                    />
-                  </>
-                )}
-
-                {/* Nodes rendering */}
-                {mapNodes.map((node) => {
-                  const isSelected = node.id === selectedNodeId;
-
-                  // Define node color
-                  let strokeColor = tokens.colors.text.secondary;
-                  let fillColor = tokens.colors.surface.panelStrong;
-
-                  if (node.status === 'completed') {
-                    strokeColor = tokens.colors.tone.success;
-                    fillColor = 'rgba(132, 204, 22, 0.2)';
-                  } else if (node.status === 'unlocked') {
-                    strokeColor = tokens.colors.tone.resonance;
-                    fillColor = 'rgba(168, 85, 247, 0.2)';
-                  } else {
-                    strokeColor = tokens.colors.text.tertiary;
-                    fillColor = '#15101a';
-                  }
-
-                  if (isSelected) {
-                    strokeColor = '#ffffff';
-                  }
-
+        {level === 'community' ? (
+          <View>
+            <View style={styles.introRow}>
+              <View>
+                <Text style={styles.sectionKicker}>CIVIC HEART</Text>
+                <Text style={styles.sectionTitle}>The Community Center</Text>
+              </View>
+              <Text style={styles.count}>{communityProjects.length} dungeons</Text>
+            </View>
+            <AtlasScene
+              nodes={venueNodes}
+              selectedId={focusedNodeId}
+              plain={plain}
+              image="community"
+              points={COMMUNITY_CENTER_POINTS}
+              tileLabel="COMMUNITY CENTER · HEART CHUNK"
+              onSelect={(node) => setFocusedNodeId((current) => (current === node.id ? null : node.id))}
+            />
+            {dungeonOpen ? (
+              <View style={styles.dungeonBranches} accessibilityLiveRegion="polite">
+                <View style={styles.branchStem} />
+                <Text style={styles.branchKicker}>THE ROOTS UNFURL</Text>
+                <Text style={styles.branchTitle}>Active project dungeons</Text>
+                <Text style={styles.branchCopy}>
+                  Each expedition below is a live Cerbanimo project. Enter one to reveal its task waypoints and
+                  dependencies.
+                </Text>
+                {communityProjects.map((project, index) => {
+                  const node = projectToAtlasNode(project);
                   return (
-                    <G key={node.id} onPress={() => setSelectedNodeId(node.id)}>
-                      {/* Interactive click overlay for Svg on Web and Native */}
-                      <Circle
-                        cx={node.x}
-                        cy={node.y}
-                        r="8"
-                        fill="transparent"
-                      />
-                      {/* Visual Node */}
-                      {showPlainGraph ? (
-                        // Sleek tech box for Technical Graph Mode
-                        <Rect
-                          x={node.x - 6}
-                          y={node.y - 4}
-                          width="12"
-                          height="8"
-                          rx="1"
-                          fill={fillColor}
-                          stroke={strokeColor}
-                          strokeWidth={isSelected ? '1.5' : '0.8'}
-                        />
-                      ) : (
-                        // Magical instrument circular node
-                        <Circle
-                          cx={node.x}
-                          cy={node.y}
-                          r={isSelected ? '6' : '5'}
-                          fill={fillColor}
-                          stroke={strokeColor}
-                          strokeWidth={isSelected ? '2' : '1.2'}
-                        />
-                      )}
-                      {/* Node Text Indicator */}
-                      <Circle
-                        cx={node.x}
-                        cy={node.y}
-                        r="2"
-                        fill={node.status === 'completed' ? tokens.colors.tone.success : tokens.colors.text.secondary}
-                        opacity={0.8}
-                      />
-                    </G>
+                    <Pressable
+                      key={String(project.id)}
+                      accessibilityRole="button"
+                      onPress={() => enterProject(project.id)}
+                      style={[styles.branchCard, index % 2 === 1 && styles.branchCardRight]}
+                    >
+                      <View style={styles.branchOrb}>
+                        <Text style={styles.branchRune}>◇</Text>
+                      </View>
+                      <View style={styles.branchBody}>
+                        <Text style={styles.branchNodeTitle}>{plain ? node.plainLabel : node.loreLabel}</Text>
+                        <Text style={styles.branchTags}>{node.skillTags.join(' · ')}</Text>
+                      </View>
+                      <Text style={styles.branchArrow}>›</Text>
+                    </Pressable>
                   );
                 })}
-              </Svg>
-            </View>
-
-            {/* Legend & Filter Controls */}
-            <View style={styles.legendRow}>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: tokens.colors.tone.success }]} />
-                <Text style={styles.legendLabel}>Harmonized</Text>
+                {communityProjects.length === 0 ? (
+                  <Text style={styles.empty}>No active project dungeons are anchored to this community.</Text>
+                ) : null}
               </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: tokens.colors.tone.resonance }]} />
-                <Text style={styles.legendLabel}>Unlocked</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View style={[styles.dot, { backgroundColor: tokens.colors.text.tertiary }]} />
-                <Text style={styles.legendLabel}>Silent (Locked)</Text>
-              </View>
-            </View>
+            ) : null}
           </View>
+        ) : null}
 
-          {/* Selected Node Details */}
-          {selectedNode && (
-            <View style={styles.detailsCard}>
-              <View style={styles.cardHeader}>
-                <View style={styles.nodeTypeRow}>
-                  <Icon
-                    name={
-                      selectedNode.type === 'gateway'
-                        ? 'world.gateway'
-                        : selectedNode.type === 'sanctuary'
-                        ? 'resonera.resonance'
-                        : 'world.companion'
-                    }
-                    size="sm"
-                    tone={
-                      selectedNode.status === 'completed'
-                        ? 'success'
-                        : selectedNode.status === 'unlocked'
-                        ? 'resonance'
-                        : 'muted'
-                    }
-                  />
-                  <Text style={styles.nodeType}>
-                    {selectedNode.type.toUpperCase()} • {selectedNode.status.toUpperCase()}
-                  </Text>
-                </View>
-                {selectedNode.status === 'locked' && (
-                  <View style={styles.lockBadge}>
-                    <Icon name="utility.info" size="xs" tone="danger" />
-                    <Text style={styles.lockBadgeText}>Blocked</Text>
-                  </View>
-                )}
+        {level === 'region' ? (
+          <View>
+            <View style={styles.introRow}>
+              <View>
+                <Text style={styles.sectionKicker}>FEDERATION VIEW</Text>
+                <Text style={styles.sectionTitle}>Active and adjacent communities</Text>
               </View>
-
-              <Text style={styles.nodeName}>{selectedNode.name}</Text>
-              <Text style={styles.nodeDesc}>{selectedNode.description}</Text>
-
-              <View style={styles.metaRow}>
-                <View style={styles.metaItem}>
-                  <Text style={styles.metaTitle}>TECHNICAL ID</Text>
-                  <Text style={styles.metaValue}>{selectedNode.id}</Text>
-                </View>
-                <View style={styles.metaItem}>
-                  <Text style={styles.metaTitle}>COORDINATES</Text>
-                  <Text style={styles.metaValue}>X: {selectedNode.x}, Y: {selectedNode.y}</Text>
-                </View>
-              </View>
-
-              {/* Node Actions */}
-              {selectedNode.status === 'unlocked' && selectedNode.id === 'node_2' && (
-                <View style={styles.actionBlock}>
-                  <View style={styles.activeThreadSummary}>
-                    <Icon name="resonera.thread" size="sm" tone="resonance" />
-                    <Text style={styles.summaryText}>
-                      Bound to Thread: "{activeThread.narrativeTitle}"
-                    </Text>
-                  </View>
-                  <Text style={styles.blockerExplanation}>
-                    *Gate Block Rule: Synthesizing interviews clears this gateway, opening the Whispering Sanctum.
-                  </Text>
-                </View>
-              )}
+              <Text style={styles.count}>{regionNodes.length} realms</Text>
             </View>
-          )}
+            {regionChunks.map((nodes, index) => (
+              <AtlasScene
+                key={`region:${index}`}
+                nodes={nodes}
+                selectedId={focusedNodeId}
+                plain={plain}
+                tileLabel={`REGIONAL CHUNK ${index + 1} / ${regionChunks.length}`}
+                onSelect={(node) => setFocusedNodeId((current) => (current === node.id ? null : node.id))}
+                onOpen={enterCommunity}
+              />
+            ))}
+            {regionNodes.length === 0 && !atlas.isLoading ? (
+              <View style={styles.notice}>
+                <Text style={styles.noticeTitle}>No communities charted yet</Text>
+                <Text style={styles.noticeText}>
+                  Complete your Cerbanimo profile location or join a community to reveal active and nearby realms.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={styles.atlasFooter}>
+          <Text style={styles.footerTitle}>The atlas grows in authoritative chunks</Text>
+          <Text style={styles.footerText}>
+            New projects tile outward as dungeon spans. Membership and location reveal community and regional chunks;
+            the client never invents rewards, access, or adjacency.
+          </Text>
         </View>
       </ScreenScaffold>
     </View>
@@ -268,217 +391,135 @@ export default function MapScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: tokens.colors.surface.void,
-  },
-  content: {
-    padding: tokens.spacing.md,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  root: { flex: 1, backgroundColor: tokens.colors.surface.void },
+  header: { padding: 16, paddingBottom: 10, backgroundColor: '#0d0915' },
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headerTitleWrap: { flex: 1 },
+  kicker: { color: '#8ef2df', fontSize: 8.5, fontWeight: '900', letterSpacing: 1.4 },
+  title: { color: '#fff9ef', fontSize: 22, lineHeight: 26, fontWeight: '900', marginTop: 4 },
+  sightToggle: {
+    minHeight: 42,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    backgroundColor: '#251a31',
     alignItems: 'center',
-    marginBottom: tokens.spacing.md,
+    justifyContent: 'center',
   },
-  regionTitle: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.h1,
-    fontWeight: 'bold',
+  sightText: { color: '#d5c2e4', fontSize: 10, fontWeight: '800' },
+  accountRow: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 9,
+    paddingLeft: 9,
+    borderRadius: 12,
+    backgroundColor: '#15101e',
   },
-  regionDesc: {
-    color: tokens.colors.text.secondary,
-    fontSize: tokens.typography.sizes.caption,
+  accountDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#74697e', marginRight: 7 },
+  accountDotLive: { backgroundColor: '#8ef2df', shadowColor: '#8ef2df', shadowOpacity: 0.8, shadowRadius: 5 },
+  accountText: { color: '#9d91a7', fontSize: 9.5, flex: 1 },
+  signIn: {
+    minWidth: 58,
+    minHeight: 34,
+    borderRadius: 10,
+    backgroundColor: '#5e3f91',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signInText: { color: '#fff', fontWeight: '900', fontSize: 10 },
+  authError: { color: '#ffaaa2', fontSize: 10, marginTop: 6 },
+  breadcrumbRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  backButton: {
+    minWidth: 78,
+    minHeight: 38,
+    borderRadius: 11,
+    backgroundColor: '#1c1526',
+    justifyContent: 'center',
+    paddingHorizontal: 9,
+  },
+  backText: { color: '#d9cae4', fontWeight: '800', fontSize: 10 },
+  backSpacer: { width: 78 },
+  breadcrumbs: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 4 },
+  crumb: { paddingHorizontal: 7, paddingVertical: 6, borderRadius: 9 },
+  crumbOn: { backgroundColor: '#29413f', borderWidth: 1, borderColor: '#72d7cc' },
+  crumbText: { color: '#716679', fontSize: 8, textTransform: 'uppercase', fontWeight: '800' },
+  crumbTextOn: { color: '#aef8ee' },
+  introRow: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 10,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  sectionKicker: { color: '#b48ce3', fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
+  sectionTitle: { color: '#f5edf8', fontSize: 16, fontWeight: '900', marginTop: 3, maxWidth: 390 },
+  count: { color: '#86798f', fontSize: 9 },
+  loader: { marginVertical: 20 },
+  notice: {
+    margin: 12,
+    padding: 15,
+    borderRadius: 16,
+    backgroundColor: '#21172c',
+    borderWidth: 1,
+    borderColor: '#6f4d82',
+  },
+  noticeTitle: { color: '#fff', fontSize: 15, fontWeight: '900' },
+  noticeText: { color: '#e4cfea', marginTop: 6, lineHeight: 17 },
+  noticeHint: { color: '#aa99b5', marginTop: 8, fontSize: 10, lineHeight: 14 },
+  empty: { color: '#8e8298', fontStyle: 'italic', padding: 16, textAlign: 'center' },
+  dungeonBranches: {
+    marginHorizontal: 18,
+    marginTop: -4,
+    marginBottom: 18,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: '#130e1c',
+    borderWidth: 1,
+    borderColor: '#3d2d4d',
+    overflow: 'hidden',
+  },
+  branchStem: { position: 'absolute', left: 31, top: 90, bottom: 20, width: 2, backgroundColor: '#4c837d' },
+  branchKicker: { color: '#8ef2df', fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
+  branchTitle: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 4 },
+  branchCopy: { color: '#9e92a7', fontSize: 11, lineHeight: 16, marginTop: 5, marginBottom: 12 },
+  branchCard: {
+    minHeight: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 5,
+    marginRight: 18,
+    padding: 9,
+    borderRadius: 14,
+    backgroundColor: '#1c1427',
+    borderWidth: 1,
+    borderColor: '#392848',
+  },
+  branchCardRight: { marginLeft: 18, marginRight: 0 },
+  branchOrb: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#244540',
+    borderWidth: 1,
+    borderColor: '#8ef2df',
+  },
+  branchRune: { color: '#bffbf3', fontSize: 12 },
+  branchBody: { flex: 1, marginLeft: 9 },
+  branchNodeTitle: { color: '#f6eef8', fontSize: 11, fontWeight: '900' },
+  branchTags: { color: '#887b91', fontSize: 8.5, marginTop: 4 },
+  branchArrow: { color: '#caa8ec', fontSize: 24 },
+  atlasFooter: {
+    margin: 14,
     marginTop: 2,
-  },
-  toggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: tokens.colors.surface.panelStrong,
+    padding: 15,
+    borderRadius: 17,
+    backgroundColor: '#110d18',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    borderRadius: tokens.radii.md,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xs,
-    gap: tokens.spacing.xs,
+    borderColor: '#292033',
   },
-  toggleText: {
-    color: tokens.colors.text.secondary,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: '600',
-  },
-  progressBox: {
-    backgroundColor: tokens.colors.surface.panelStrong,
-    borderRadius: tokens.radii.lg,
-    padding: tokens.spacing.md,
-    marginBottom: tokens.spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.03)',
-  },
-  progressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: tokens.spacing.sm,
-  },
-  progressLabel: {
-    color: tokens.colors.text.secondary,
-    fontSize: tokens.typography.sizes.label,
-  },
-  progressVal: {
-    color: tokens.colors.tone.success,
-    fontSize: tokens.typography.sizes.body,
-    fontWeight: 'bold',
-  },
-  progressBarTrack: {
-    height: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: tokens.radii.full,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: tokens.colors.tone.success,
-    borderRadius: tokens.radii.full,
-  },
-  mapContainer: {
-    backgroundColor: '#07050a',
-    borderRadius: tokens.radii.xl,
-    padding: tokens.spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.1)',
-    marginBottom: tokens.spacing.md,
-    justifyContent: 'center',
-  },
-  canvasHelp: {
-    color: tokens.colors.text.tertiary,
-    fontSize: tokens.typography.sizes.caption,
-    textAlign: 'center',
-    marginBottom: tokens.spacing.sm,
-    textTransform: 'uppercase',
-  },
-  svgWrapper: {
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: tokens.radii.lg,
-    backgroundColor: '#0a0812',
-    overflow: 'hidden',
-  },
-  svg: {
-    alignSelf: 'center',
-  },
-  legendRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: tokens.spacing.md,
-    marginTop: tokens.spacing.md,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: tokens.radii.full,
-    marginRight: 4,
-  },
-  legendLabel: {
-    color: tokens.colors.text.tertiary,
-    fontSize: tokens.typography.sizes.caption,
-  },
-  detailsCard: {
-    backgroundColor: 'rgba(30, 24, 42, 0.6)',
-    borderRadius: tokens.radii.xl,
-    padding: tokens.spacing.md,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: tokens.spacing.sm,
-  },
-  nodeTypeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-  },
-  nodeType: {
-    color: tokens.colors.text.tertiary,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: 'bold',
-  },
-  lockBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderRadius: tokens.radii.sm,
-    paddingHorizontal: tokens.spacing.xs,
-    paddingVertical: 2,
-    gap: 4,
-  },
-  lockBadgeText: {
-    color: tokens.colors.tone.danger,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: 'bold',
-  },
-  nodeName: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.h2,
-    fontWeight: 'bold',
-    marginBottom: tokens.spacing.xs,
-  },
-  nodeDesc: {
-    color: tokens.colors.text.secondary,
-    fontSize: tokens.typography.sizes.body,
-    lineHeight: 18,
-    marginBottom: tokens.spacing.md,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    gap: tokens.spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.03)',
-    paddingTop: tokens.spacing.sm,
-    marginBottom: tokens.spacing.sm,
-  },
-  metaItem: {
-    flex: 1,
-  },
-  metaTitle: {
-    color: tokens.colors.text.tertiary,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  metaValue: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.caption,
-  },
-  actionBlock: {
-    backgroundColor: 'rgba(168, 85, 247, 0.05)',
-    borderRadius: tokens.radii.lg,
-    padding: tokens.spacing.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.1)',
-    marginTop: tokens.spacing.sm,
-  },
-  activeThreadSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: tokens.spacing.xs,
-    marginBottom: 4,
-  },
-  summaryText: {
-    color: tokens.colors.text.primary,
-    fontSize: tokens.typography.sizes.caption,
-    fontWeight: '600',
-  },
-  blockerExplanation: {
-    color: tokens.colors.text.secondary,
-    fontSize: tokens.typography.sizes.caption,
-    fontStyle: 'italic',
-  },
+  footerTitle: { color: '#f1d68f', fontWeight: '900' },
+  footerText: { color: '#8e8495', fontSize: 10.5, lineHeight: 16, marginTop: 5 },
 });
